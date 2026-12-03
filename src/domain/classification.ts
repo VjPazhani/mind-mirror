@@ -25,11 +25,32 @@ function normalize(text: string): string {
   return text.trim().replace(/[‘’]/g, "'").replace(/[ \t]+/g, " ");
 }
 
-function findCommitment(text: string): { phrase: string; context: string; confidence: number } | undefined {
-  const clauses = text.matchAll(/[^.!?;\n]+[.!?;]?/g);
+// Match internal punctuation before looking for clause boundaries.
+const clauseTokens = new RegExp([
+  /\b[\w%+-]+(?:\.[\w%+-]+)*@(?:[\w-]+\.)+[\w-]+/.source,
+  /\b\d+(?:\.\d+)+/.source,
+  /\b(?:[Mm](?:rs?|s)|[Dd]r|[Pp]rof|[Ss]t|[Vv]s)\.(?=[ \t]+\p{L})/u.source,
+  /\b(?:[Ee]\.[Gg]|[Ii]\.[Ee])\./.source,
+  // These abbreviations can also end a sentence. Keep the final period
+  // inside the clause when a lowercase continuation or a comma follows.
+  /\b(?:[AaPp]\.[Mm]|(?:[A-Z]\.)+[A-Z]|[Ee]tc)\b(?:\.(?=[ \t]+[a-z]|[,:]))?/.source,
+  /([.!?;]+|[\r\n]+)/.source,
+].join("|"), "gu");
 
-  for (const match of clauses) {
-    const clause = match[0].trim();
+function* splitClauses(text: string) {
+  let start = 0;
+  for (const token of text.matchAll(clauseTokens)) {
+    const [, boundary] = token;
+    if (!boundary) continue;
+    const end = token.index + token[0].length;
+    yield { clause: text.slice(start, end).trim(), start };
+    start = end;
+  }
+  if (start < text.length) yield { clause: text.slice(start).trim(), start };
+}
+
+function findCommitment(text: string): { phrase: string; context: string; confidence: number } | undefined {
+  for (const { clause, start } of splitClauses(text)) {
     if (uncertain.test(clause) || otherDay.test(clause) || clause.endsWith("?")) {
       continue;
     }
@@ -60,7 +81,7 @@ function findCommitment(text: string): { phrase: string; context: string; confid
 
     return {
       phrase,
-      context: text.slice(0, match.index) + leadIn,
+      context: text.slice(0, start) + leadIn,
       confidence: intent?.confidence ?? 0.9,
     };
   }
@@ -68,10 +89,10 @@ function findCommitment(text: string): { phrase: string; context: string; confid
 
 function describeAction(phrase: string, context: string): string {
   // Resolve references only when the note names the person, item, or activity.
-  const errand = /^(?:grab|pick up|buy) some\b(.*)/i.exec(phrase);
+  const errand = /^(?:grab|pick up|buy) some( on (?:my|the) way\b.*| in the (?:morning|afternoon|evening)| when I .+)?$/i.exec(phrase);
   const missingItem = /(?:^|[.!?]\s*)([\w -]+)'s (?:gone|out)\b/i.exec(context);
   if (errand && missingItem) {
-    return "pick up " + missingItem[1].trim().toLowerCase() + errand[1];
+    return "pick up " + missingItem[1].trim().toLowerCase() + (errand[1] ?? "");
   }
 
   const send = /^send (?:it|them)((?: when| after| before| in| at| over)\b.*)?$/i.exec(phrase);
@@ -125,7 +146,7 @@ export function extractImplicitAction(thought: Thought): ImplicitAction | undefi
   return {
     id: "action:" + thought.id,
     sourceThoughtId: thought.id,
-    text: text[0].toUpperCase() + text.slice(1) + ".",
+    text: text[0].toUpperCase() + text.slice(1) + (text.endsWith(".") ? "" : "."),
     category: thought.category,
     targetDay: nextDiaryDay(thought.day),
     confidence: commitment.confidence,

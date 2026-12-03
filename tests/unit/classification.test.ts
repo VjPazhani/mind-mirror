@@ -83,9 +83,26 @@ for (const raw of [
   "I’ll email Raj about tomorrow’s meeting.",
   "I’ll email Raj today about tomorrow’s meeting.",
   "I need to call Raj. Tomorrow looks awful.",
+  "I need to call Raj at 9 a.m. Tomorrow looks awful.",
 ]) {
   test(`skips action extraction for ${JSON.stringify(raw)}`, () => {
     assert.equal(extractImplicitAction(capture(raw)), undefined);
+  });
+}
+
+for (const [raw, expected] of [
+  ["I'll email maya@example.com tomorrow.", "Email maya@example.com."],
+  ["I'll pay $12.50 tomorrow.", "Pay $12.50."],
+  ["I'll call Raj tomorrow at 9.30.", "Call Raj at 9.30."],
+  ["I'll call Dr. Maya tomorrow.", "Call Dr. Maya."],
+  ["I'll call Raj at 9 a.m. tomorrow.", "Call Raj at 9 a.m."],
+  ["milk's gone again lol. I can grab some tomorrow", "Pick up milk."],
+  ["milk's gone again lol. I can grab some on the way home tomorrow", "Pick up milk on the way home."],
+  ["milk's gone again lol. I can grab some eggs tomorrow", "Grab some eggs."],
+  ["milk's gone again lol. I can buy some milk tomorrow", "Buy some milk."],
+]) {
+  test("extracts " + expected + " from " + JSON.stringify(raw), () => {
+    assert.equal(extractImplicitAction(capture(raw))?.text, expected);
   });
 }
 
