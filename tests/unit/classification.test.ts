@@ -91,6 +91,8 @@ for (const raw of [
 }
 
 for (const [raw, expected] of [
+  ["Tomorrow morning I will call Raj.", "Call Raj in the morning."],
+  ["I will call Raj tomorrow morning.", "Call Raj in the morning."],
   ["I'll email maya@example.com tomorrow.", "Email maya@example.com."],
   ["I'll pay $12.50 tomorrow.", "Pay $12.50."],
   ["I'll call Raj tomorrow at 9.30.", "Call Raj at 9.30."],

@@ -17,7 +17,7 @@ const nextDayChange = /^(?:skip|cancel)\s+tomorrow's\b/i;
 const uncertain = /\b(?:if|maybe|might|wish|hopefully|someday)\b|\b(?:not|day after) tomorrow\b/i;
 const otherDay = /\b(?:today|tonight|yesterday|next week)\b(?!')/i;
 const uncertainLeadIn = /\b(?:said|asked|told|pretend|wonder|don't think|not sure)\b/i;
-const timingLeadIn = /^(?:tomorrow|tmrw|tmr)(?: (?:morning|afternoon|evening))?,?\s*$/i;
+const timingLeadIn = /^(?:tomorrow|tmrw|tmr)(?: (morning|afternoon|evening))?,?\s*$/i;
 const concreteAction = /^(?:apologize to|ask|book|bring|buy|call|cancel|check|confirm|email|finish|follow up with|grab|message|pack|pay|pick up|ping|print|read|reply to|review|schedule|send|skip|submit|take|try|update|walk|water|write)\s+\S/i;
 const vagueAction = /^(?:try (?:harder|to\b)|take (?:it easy|better care)|(?:finish|fix|check|update|review|do) (?:things|stuff|everything|something)$)/i;
 
@@ -49,7 +49,7 @@ function* splitClauses(text: string) {
   if (start < text.length) yield { clause: text.slice(start).trim(), start };
 }
 
-function findCommitment(text: string): { phrase: string; context: string; confidence: number } | undefined {
+function findCommitment(text: string) {
   for (const { clause, start } of splitClauses(text)) {
     if (uncertain.test(clause) || otherDay.test(clause) || clause.endsWith("?")) {
       continue;
@@ -60,7 +60,8 @@ function findCommitment(text: string): { phrase: string; context: string; confid
     const intent = commitmentRules.find(({ cue }) => cue.test(clause));
     const cue = intent?.cue.exec(clause);
     const leadIn = cue ? clause.slice(0, cue.index) : "";
-    if (cue && !/^i[' ]/i.test(cue[0]) && leadIn && !timingLeadIn.test(leadIn)) {
+    const timing = timingLeadIn.exec(leadIn);
+    if (cue && !/^i[' ]/i.test(cue[0]) && leadIn && !timing) {
       continue;
     }
     const actionClause = cue ? clause.slice(cue.index + cue[0].length) : clause;
@@ -83,6 +84,7 @@ function findCommitment(text: string): { phrase: string; context: string; confid
       phrase,
       context: text.slice(0, start) + leadIn,
       confidence: intent?.confidence ?? 0.9,
+      daypart: timing?.[1]?.toLowerCase(),
     };
   }
 }
@@ -142,7 +144,8 @@ export function extractImplicitAction(thought: Thought): ImplicitAction | undefi
   const commitment = findCommitment(normalize(thought.text));
   if (!commitment) return;
 
-  const text = describeAction(commitment.phrase, commitment.context);
+  const action = describeAction(commitment.phrase, commitment.context);
+  const text = commitment.daypart ? action + " in the " + commitment.daypart : action;
   return {
     id: "action:" + thought.id,
     sourceThoughtId: thought.id,
