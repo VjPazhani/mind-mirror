@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createThought, extractImplicitAction } from "../../src/domain/classification.ts";
+import type { Category } from "../../src/domain/models.ts";
+
+const stageOneExamples: readonly (readonly [string, Category, string?])[] = [
+  [
+    "ugh forgot to reply to Priya about the revised numbers. I’ll send them when I open my laptop tomorrow",
+    "Work",
+    "Send Priya the revised numbers when I open my laptop.",
+  ],
+  [
+    "milk’s gone again lol. I can grab some on the way home tomorrow",
+    "Action/Task",
+    "Pick up milk on the way home.",
+  ],
+  [
+    "knee was weird after cricket. gonna skip tomorrow’s run and take a walk instead",
+    "Health",
+    "Replace the planned run with a walk.",
+  ],
+  [
+    "that article on database indexes finally clicked. gonna try the example tomorrow over lunch",
+    "Knowledge",
+    "Try the example from the article on database indexes over lunch.",
+  ],
+  [
+    "feel awful for snapping at Arun in standup. I’ll ping him tomorrow morning and own it",
+    "Work",
+    "Message Arun in the morning and apologize for snapping in standup.",
+  ],
+  ["three meetings about the same slide. genuinely what did we even do today", "Vent/Negative Thought"],
+  ["maybe I should become one of those people who goes to bed at 10 lol. wrecked today", "Health"],
+  ["wait so reverse swing is about the condition of both sides of the ball? that explains yesterday", "Knowledge"],
+  ["hit a straight drive clean for once and even the bowler grinned", "Wholesome Moment"],
+  ["mum sent a voice note laughing halfway through her own joke. played it twice", "Wholesome Moment"],
+];
+
+function capture(text: string) {
+  return createThought({ id: "note", workspaceId: "diary", capturedAt: "2026-12-03T18:29:59Z", text });
+}
+
+for (const [index, [raw, category, actionText]] of stageOneExamples.entries()) {
+  test(`Stage 1 example ${index + 1} classifies as ${category}`, () => {
+    const thought = capture(raw);
+    assert.equal(thought.text, raw);
+    assert.equal(thought.category, category);
+    assert.equal(thought.day, "2026-12-03");
+
+    const action = extractImplicitAction(thought);
+    if (actionText === undefined) {
+      assert.equal(action, undefined);
+    } else {
+      assert.ok(action);
+      assert.equal(action.text, actionText);
+      assert.equal(action.category, category);
+      assert.equal(action.targetDay, "2026-12-04");
+      assert.equal(action.sourceThoughtId, thought.id);
+      assert.equal(action.status, "pending");
+      assert.ok(action.confidence > 0 && action.confidence <= 1);
+    }
+  });
+}
+
+for (const raw of [
+  "",
+  "  \n ",
+  "ugh",
+  "tomorrow",
+  "I’ll be exhausted tomorrow.",
+  "I’ll try harder tomorrow.",
+  "I’ll check stuff tomorrow.",
+  "I’ll take it easy tomorrow.",
+  "Maybe I’ll call Raj tomorrow.",
+  "If I have time I’ll call Raj tomorrow.",
+  "I’ll call Raj tomorrow?",
+  "She said I’ll call Raj tomorrow.",
+  "Raj needs to call Maya tomorrow.",
+  "Raj is gonna call Maya tomorrow.",
+  "I don't think I'll call Raj tomorrow.",
+  "I’ll call Raj, not tomorrow.",
+  "I’ll call Raj the day after tomorrow.",
+  "I’ll email Raj about tomorrow’s meeting.",
+  "I’ll email Raj today about tomorrow’s meeting.",
+  "I need to call Raj. Tomorrow looks awful.",
+  "I need to call Raj at 9 a.m. Tomorrow looks awful.",
+]) {
+  test(`skips action extraction for ${JSON.stringify(raw)}`, () => {
+    assert.equal(extractImplicitAction(capture(raw)), undefined);
+  });
+}
+
+for (const [raw, expected] of [
+  ["Tomorrow morning I will call Raj.", "Call Raj in the morning."],
+  ["I will call Raj tomorrow morning.", "Call Raj in the morning."],
+  ["I'll email maya@example.com tomorrow.", "Email maya@example.com."],
+  ["I'll pay $12.50 tomorrow.", "Pay $12.50."],
+  ["I'll call Raj tomorrow at 9.30.", "Call Raj at 9.30."],
+  ["I'll call Dr. Maya tomorrow.", "Call Dr. Maya."],
+  ["I'll call Raj at 9 a.m. tomorrow.", "Call Raj at 9 a.m."],
+  ["milk's gone again lol. I can grab some tomorrow", "Pick up milk."],
+  ["milk's gone again lol. I can grab some on the way home tomorrow", "Pick up milk on the way home."],
+  ["milk's gone again lol. I can grab some eggs tomorrow", "Grab some eggs."],
+  ["milk's gone again lol. I can buy some milk tomorrow", "Buy some milk."],
+]) {
+  test("extracts " + expected + " from " + JSON.stringify(raw), () => {
+    assert.equal(extractImplicitAction(capture(raw))?.text, expected);
+  });
+}
+
+test("uses the first concrete commitment in a mixed note", () => {
+  const thought = capture("ugh, completely exhausted. Tomorrow I’ll email Raj. I’ll also call Maya tomorrow.");
+  const action = extractImplicitAction(thought);
+  assert.equal(action?.text, "Email Raj.");
+  assert.equal(action?.confidence, 0.95);
+  assert.equal(extractImplicitAction({ ...thought, text: "Email Maya tmr" })?.id, action?.id);
+});
