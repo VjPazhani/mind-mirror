@@ -1,12 +1,7 @@
 import { diaryDay, nextDiaryDay } from "../../../domain/dates.ts";
 import { captureThought, listDiary } from "../../../server/diary.ts";
 import { diaryJson, diaryRoute } from "../../../server/diary-http.ts";
-import { createSession, readSession, setSessionCookie } from "../../../server/workspace.ts";
-
-function workspaceMode(params: URLSearchParams) {
-  const mode = params.get("workspace") ?? "personal";
-  return mode === "personal" || mode === "demo" ? mode : null;
-}
+import { createSession, readSession, setSessionCookie, workspaceMode } from "../../../server/workspace.ts";
 
 export const GET = diaryRoute(async (request) => {
   const params = request.nextUrl.searchParams;

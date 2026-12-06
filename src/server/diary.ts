@@ -15,7 +15,7 @@ export async function listDiary(workspaceId: string, day: string) {
   const filter = { workspaceId, day };
   const [entries, digest] = await Promise.all([
     thoughts.find(filter, { projection: { _id: 0 } }).sort({ capturedAt: 1, id: 1 }).toArray(),
-    digests.findOne(filter, { projection: { _id: 0 } }),
+    digests.findOne(filter, { projection: { _id: 0, version: 0, previousDecisions: 0 } }),
   ]);
   return { day, thoughts: entries, digest };
 }

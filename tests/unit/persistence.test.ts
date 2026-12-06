@@ -3,10 +3,12 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { NextRequest } from "next/server.js";
 import type { Thought } from "../../src/domain/models.ts";
 import { sampleDay, sampleThoughts } from "../../src/fixtures/sample-day.ts";
-import type { WorkspaceSession } from "../../src/server/mongodb.ts";
+import type { StoredDigest, WorkspaceSession } from "../../src/server/mongodb.ts";
 
 const stored: Thought[] = [];
 const sessions: WorkspaceSession[] = [];
+let digestRows: StoredDigest[] = [];
+let beforeDigestReplace: (() => Promise<void>) | undefined;
 
 function matches<T extends object>(row: T, filter: Partial<T>) {
   return (Object.keys(filter) as (keyof T)[]).every((key) => row[key] === filter[key]);
@@ -35,25 +37,58 @@ const memoryCollections = {
       }
     },
   },
-  digests: { findOne: () => null },
+  digests: {
+    findOne(filter: Partial<StoredDigest>, options?: { projection: Record<string, number> }) {
+      const found = digestRows.find((row) => matches(row, filter));
+      if (!found) return null;
+      const result = structuredClone(found);
+      if (options?.projection.version === 0) delete result.version;
+      if (options?.projection.previousDecisions === 0) delete result.previousDecisions;
+      return result;
+    },
+    insertOne(row: StoredDigest) { digestRows.push(structuredClone(row)); },
+    async replaceOne(filter: Partial<StoredDigest>, row: StoredDigest) {
+      const overlap = beforeDigestReplace;
+      beforeDigestReplace = undefined;
+      await overlap?.();
+      const index = digestRows.findIndex((entry) => matches(entry, filter));
+      if (index < 0) return { matchedCount: 0 };
+      digestRows[index] = structuredClone(row);
+      return { matchedCount: 1 };
+    },
+    findOneAndUpdate(
+      { "actions.id": id, ...filter }: Partial<StoredDigest> & { "actions.id": string },
+      update: { $set: { "actions.$.status": StoredDigest["actions"][number]["status"] }; $inc: { version: number } },
+    ) {
+      const found = digestRows.find((row) => matches(row, filter) && row.actions.some((action) => action.id === id));
+      if (!found) return null;
+      for (const action of found.actions) {
+        if (action.id === id) action.status = update.$set["actions.$.status"];
+      }
+      found.version = (found.version ?? 0) + update.$inc.version;
+      return structuredClone(found);
+    },
+  },
 };
 mock.module("../../src/server/mongodb.ts", { exports: { collections: async () => memoryCollections } });
 
 const { GET: list, POST: save } = await import("../../src/app/api/thoughts/route.ts");
 const { POST: seed } = await import("../../src/app/api/sample-day/route.ts");
+const { POST: regenerate } = await import("../../src/app/api/digests/route.ts");
+const { PATCH: decide } = await import("../../src/app/api/digests/[day]/actions/[id]/route.ts");
 
 function browser() {
   let cookie = "";
-  return async function visit(handler: typeof list, path: string, method = "GET", text?: string) {
+  return async function visit(handler: typeof list, path: string, method = "GET", body?: string | object, expected = handler === save ? 201 : 200) {
     const request = new NextRequest("https://diary.test" + path, {
       method,
       headers: { cookie, "content-type": "application/json" },
-      body: text === undefined ? undefined : JSON.stringify({ text }),
+      body: body === undefined ? undefined : JSON.stringify(typeof body === "string" ? { text: body } : body),
     });
     const response = await handler(request);
     const issued = response.headers.get("set-cookie");
     if (issued) cookie = issued.split(";")[0];
-    assert.equal(response.status, handler === save ? 201 : 200);
+    assert.equal(response.status, expected);
     return response.json();
   };
 }
@@ -62,7 +97,60 @@ const personalPath = "/api/thoughts?day=" + sampleDay;
 beforeEach(() => {
   stored.length = 0;
   sessions.length = 0;
+  digestRows = [];
+  beforeDigestReplace = undefined;
   mock.timers.enable({ apis: ["Date"], now: Date.parse(sampleDay + "T08:00:00Z") });
+});
+
+async function changeDecision(visit: ReturnType<typeof browser>, id: string, status: "approved" | "dismissed", expected = 200, workspace = "personal") {
+  const params = Promise.resolve({ day: sampleDay, id });
+  return visit((request) => decide(request, { params }),
+    `/api/digests/${sampleDay}/actions/${encodeURIComponent(id)}?workspace=${workspace}`, "PATCH", { status }, expected);
+}
+
+test("approved and dismissed actions survive regeneration and diary reload", async () => {
+  const a = browser();
+  await a(list, personalPath);
+  await a(save, "/api/thoughts", "POST", "I'll call Maya tomorrow.");
+  await a(save, "/api/thoughts", "POST", "I'll pay the bill tomorrow.");
+  const first = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  const [approve, dismiss] = first.actions;
+  assert.equal(first.actions.length, 2);
+  assert.equal((await changeDecision(a, approve.id, "approved")).status, "approved");
+  assert.equal((await changeDecision(a, dismiss.id, "dismissed")).status, "dismissed");
+  const regenerated = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.deepEqual(regenerated.actions, [
+    { ...approve, status: "approved" },
+    { ...dismiss, status: "dismissed" },
+  ]);
+  assert.deepEqual((await a(list, personalPath)).digest, regenerated);
+});
+
+test("regeneration retries after an overlapping decision and keeps the decision", async () => {
+  const a = browser();
+  await a(list, personalPath);
+  await a(save, "/api/thoughts", "POST", "I'll call Maya tomorrow.");
+  const first = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  const id = first.actions[0].id;
+  beforeDigestReplace = async () => {
+    assert.equal((await changeDecision(a, id, "dismissed")).status, "dismissed");
+  };
+  const regenerated = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.equal(regenerated.actions[0].status, "dismissed");
+  assert.deepEqual((await a(list, personalPath)).digest, regenerated);
+});
+
+test("another browser and the personal diary cannot change a demo action", async () => {
+  const a = browser();
+  const b = browser();
+  await a(list, personalPath);
+  await b(list, personalPath);
+  await a(seed, "/api/sample-day", "POST");
+  const demo = await a(regenerate, "/api/digests?workspace=demo", "POST", { day: sampleDay });
+  const id = demo.actions[0].id;
+  await changeDecision(a, id, "approved", 404);
+  await changeDecision(b, id, "dismissed", 404, "demo");
+  assert.deepEqual((await a(list, personalPath + "&workspace=demo")).digest, demo);
 });
 afterEach(() => mock.timers.reset());
 
