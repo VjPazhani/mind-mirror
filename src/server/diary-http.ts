@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server.js";
 
 export function diaryJson<T>(body: T, status = 200) {
   return NextResponse.json(body, {
