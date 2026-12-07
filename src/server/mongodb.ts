@@ -1,5 +1,10 @@
 import { MongoClient } from "mongodb";
-import type { DailyDigest, Thought } from "../domain/models.ts";
+import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
+
+export interface StoredDigest extends DailyDigest {
+  version?: number;
+  previousDecisions?: Pick<ImplicitAction, "id" | "status">[];
+}
 
 export interface WorkspaceSession {
   _id: string;
@@ -15,7 +20,7 @@ async function connect() {
   try {
     const db = client.db(process.env.MONGODB_DB || "mind_mirror");
     const thoughts = db.collection<Thought>("thoughts");
-    const digests = db.collection<DailyDigest>("digests");
+    const digests = db.collection<StoredDigest>("digests");
     const sessions = db.collection<WorkspaceSession>("workspace_sessions");
     await Promise.all([
       thoughts.createIndex({ workspaceId: 1, id: 1 }, { unique: true }),

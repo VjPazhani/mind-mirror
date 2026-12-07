@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { Thought } from "../domain/models.ts";
+import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
+import { Reflection } from "./reflection.tsx";
 
 interface DiaryDay {
   day: string;
   thoughts: Thought[];
+  digest: DailyDigest | null;
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -69,15 +71,50 @@ export function Diary() {
       });
       setDraft("");
       if (personal?.day === thought.day) {
-        setPersonal({ day: thought.day, thoughts: [...personal.thoughts, thought] });
+        setPersonal({ ...personal, thoughts: [...personal.thoughts, thought] });
       } else {
-        setPersonal({ day: thought.day, thoughts: [thought] });
+        setPersonal({ day: thought.day, thoughts: [thought], digest: null });
         setPersonal(await loadPersonalDiary());
       }
     });
   }
 
   const visible = demo ?? personal;
+  const workspace = demo ? "demo" : "personal";
+  const setDiary = demo ? setDemo : setPersonal;
+
+  function reflect() {
+    if (!visible) return;
+    void run(async () => {
+      const digest = await request<DailyDigest>("/api/digests?workspace=" + workspace, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ day: visible.day }),
+      });
+      const knownIds = new Set(visible.thoughts.map(({ id }) => id));
+      const current = Object.values(digest.moments).flat().some((id) => !knownIds.has(id))
+        ? await request<DiaryDay>(`/api/thoughts?workspace=${workspace}&day=${visible.day}`)
+        : visible;
+      setDiary({ ...current, digest: current === visible ? digest : current.digest });
+    });
+  }
+
+  async function decide(id: string, status: "approved" | "dismissed") {
+    if (!visible?.digest) return;
+    const action = await request<ImplicitAction>(
+      `/api/digests/${visible.day}/actions/${encodeURIComponent(id)}?workspace=${workspace}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      },
+    );
+    setDiary((current) => current?.digest ? {
+      ...current,
+      digest: { ...current.digest, actions: current.digest.actions.map((entry) => entry.id === action.id ? action : entry) },
+    } : current);
+  }
+
   return (
     <div className="space-y-5" aria-busy={busy}>
       {error && <p role="alert" className="text-red-800">{error}</p>}
@@ -125,6 +162,23 @@ export function Diary() {
             ))}
           </ul>
         </section>
+      )}
+      {visible && (
+        <button type="button" disabled={busy} className={buttonClass + " bg-stone-900 text-white"}
+          onClick={reflect}>
+          Reflect on {demo ? "sample day" : "today"}
+        </button>
+      )}
+      {visible?.digest && (
+        <Reflection key={visible.digest.id} digest={visible.digest} thoughts={visible.thoughts}
+          busy={busy} onDecision={async (id, status) => {
+            setBusy(true);
+            try {
+              await decide(id, status);
+            } finally {
+              setBusy(false);
+            }
+          }} />
       )}
     </div>
   );

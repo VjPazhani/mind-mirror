@@ -5,6 +5,11 @@ import { collections } from "./mongodb.ts";
 const cookieName = "mind_mirror_workspace";
 const tokenPattern = /^[a-f0-9]{64}$/;
 
+export function workspaceMode(params: URLSearchParams) {
+  const mode = params.get("workspace") ?? "personal";
+  return mode === "personal" || mode === "demo" ? mode : null;
+}
+
 function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
