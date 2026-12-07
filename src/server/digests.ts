@@ -8,11 +8,12 @@ export type Decision = Exclude<ImplicitAction["status"], "pending">;
 export async function regenerateDigest(workspaceId: string, day: string) {
   const { thoughts, digests } = await collections();
   const filter = { workspaceId, day };
-  const entries = await thoughts.find(filter, { projection: { _id: 0 } }).sort({ capturedAt: 1, id: 1 }).toArray();
-  const generated = generateDailyDigest({ ...filter, generatedAt: new Date().toISOString() }, entries);
 
   for (let attempt = 0; attempt < 8; attempt++) {
+    // Read the version first so a competing write during generation invalidates this snapshot.
     const current = await digests.findOne(filter);
+    const entries = await thoughts.find(filter, { projection: { _id: 0 } }).sort({ capturedAt: 1, id: 1 }).toArray();
+    const generated = generateDailyDigest({ ...filter, generatedAt: new Date().toISOString() }, entries);
     if (!current) {
       try {
         await digests.insertOne({ ...generated, version: 1 });
@@ -34,7 +35,6 @@ export async function regenerateDigest(workspaceId: string, day: string) {
     for (const { id } of actions) decisions.delete(id);
 
     const digest = { ...generated, actions };
-    // A concurrent status write increments the version. Retry with its decision.
     const result = await digests.replaceOne(
       { ...filter, version: current.version ?? { $exists: false } },
       {

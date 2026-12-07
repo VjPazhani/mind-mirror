@@ -8,6 +8,7 @@ import type { StoredDigest, WorkspaceSession } from "../../src/server/mongodb.ts
 const stored: Thought[] = [];
 const sessions: WorkspaceSession[] = [];
 let digestRows: StoredDigest[] = [];
+let afterThoughtSnapshot: (() => Promise<void>) | undefined;
 let beforeDigestReplace: (() => Promise<void>) | undefined;
 
 function matches<T extends object>(row: T, filter: Partial<T>) {
@@ -27,7 +28,13 @@ const memoryCollections = {
   thoughts: {
     insertOne(row: Thought) { stored.push({ ...row }); },
     find(filter: Partial<Thought>) {
-      return { sort: () => ({ toArray: () => stored.filter((row) => matches(row, filter)) }) };
+      return { sort: () => ({ toArray: async () => {
+        const snapshot = stored.filter((row) => matches(row, filter));
+        const overlap = afterThoughtSnapshot;
+        afterThoughtSnapshot = undefined;
+        await overlap?.();
+        return snapshot;
+      } }) };
     },
     bulkWrite(writes: SeedWrite[]) {
       for (const { updateOne } of writes) {
@@ -98,6 +105,7 @@ beforeEach(() => {
   stored.length = 0;
   sessions.length = 0;
   digestRows = [];
+  afterThoughtSnapshot = undefined;
   beforeDigestReplace = undefined;
   mock.timers.enable({ apis: ["Date"], now: Date.parse(sampleDay + "T08:00:00Z") });
 });
@@ -138,6 +146,30 @@ test("regeneration retries after an overlapping decision and keeps the decision"
   const regenerated = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
   assert.equal(regenerated.actions[0].status, "dismissed");
   assert.deepEqual((await a(list, personalPath)).digest, regenerated);
+});
+
+test("older regeneration retains moments and actions already reflected by another tab", async () => {
+  const visit = browser();
+  const reflect = () => visit(regenerate, "/api/digests", "POST", { day: sampleDay });
+  await visit(list, personalPath);
+  const first = await visit(save, "/api/thoughts", "POST", "I'll call Maya tomorrow.");
+  await reflect();
+
+  const expectedIds = [first.id];
+  afterThoughtSnapshot = async () => {
+    const second = await visit(save, "/api/thoughts", "POST", "I'll pay the bill tomorrow.");
+    expectedIds.push(second.id);
+    const newer = await reflect();
+    assert.deepEqual(newer.moments["Action/Task"], expectedIds);
+  };
+
+  const older = await reflect();
+  const reloaded = (await visit(list, personalPath)).digest;
+  assert.equal(expectedIds.length, 2);
+  for (const digest of [older, reloaded]) {
+    assert.deepEqual(digest.moments["Action/Task"], expectedIds);
+    assert.deepEqual(digest.actions.map((a: StoredDigest["actions"][number]) => a.sourceThoughtId), expectedIds);
+  }
 });
 
 test("another browser and the personal diary cannot change a demo action", async () => {
