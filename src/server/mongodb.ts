@@ -27,7 +27,7 @@ async function connect() {
       thoughts.createIndex({ workspaceId: 1, day: 1, capturedAt: 1, id: 1 }),
       digests.createIndex({ workspaceId: 1, day: 1 }, { unique: true }),
     ]);
-    return { thoughts, digests, sessions };
+    return { thoughts, digests, sessions, client };
   } catch (error) {
     await client.close();
     throw error;
@@ -42,4 +42,10 @@ export function collections() {
     throw error;
   });
   return connection;
+}
+
+export async function closeCollections() {
+  const pending = connection;
+  connection = undefined;
+  if (pending) await (await pending).client.close();
 }

@@ -23,10 +23,12 @@ type SeedWrite = {
 const memoryCollections = {
   sessions: {
     insertOne(row: WorkspaceSession) { sessions.push({ ...row }); },
+    find() { return sessions; },
     findOne(filter: Partial<WorkspaceSession>) { return sessions.find((row) => matches(row, filter)) ?? null; },
   },
   thoughts: {
     insertOne(row: Thought) { stored.push({ ...row }); },
+    findOne(filter: Partial<Thought>) { return stored.find((row) => matches(row, filter)) ?? null; },
     find(filter: Partial<Thought>) {
       return { sort: () => ({ toArray: async () => {
         const snapshot = stored.filter((row) => matches(row, filter));
@@ -83,6 +85,7 @@ const { GET: list, POST: save } = await import("../../src/app/api/thoughts/route
 const { POST: seed } = await import("../../src/app/api/sample-day/route.ts");
 const { POST: regenerate } = await import("../../src/app/api/digests/route.ts");
 const { PATCH: decide } = await import("../../src/app/api/digests/[day]/actions/[id]/route.ts");
+const { runNightlyDigests } = await import("../../src/server/nightly-digests.ts");
 
 function browser() {
   let cookie = "";
@@ -115,6 +118,35 @@ async function changeDecision(visit: ReturnType<typeof browser>, id: string, sta
   return visit((request) => decide(request, { params }),
     `/api/digests/${sampleDay}/actions/${encodeURIComponent(id)}?workspace=${workspace}`, "PATCH", { status }, expected);
 }
+
+test("nightly digest targets the previous Kolkata day and preserves decisions on retry", async () => {
+  const a = browser();
+  await a(list, personalPath);
+  await a(save, "/api/thoughts", "POST", "I'll call Maya tomorrow.");
+  await a(save, "/api/thoughts", "POST", "I'll pay the bill tomorrow.");
+  await a(seed, "/api/sample-day", "POST");
+  await browser()(list, personalPath);
+  const runStartedAt = sampleDay + "T18:45:00Z";
+  mock.timers.setTime(Date.parse(runStartedAt));
+  await a(save, "/api/thoughts", "POST", "I'll call Raj tomorrow.");
+
+  assert.deepEqual(await runNightlyDigests(runStartedAt), { day: sampleDay, processed: 1 });
+  assert.equal(digestRows.length, 1);
+  const [initial] = digestRows;
+  assert.equal(initial.workspaceId, sessions[0].personal);
+  assert.equal(initial.actions.length, 2);
+  await changeDecision(a, initial.actions[0].id, "approved");
+  await changeDecision(a, initial.actions[1].id, "dismissed");
+
+  mock.timers.setTime(Date.parse(runStartedAt) + 24 * 60 * 60 * 1000);
+  assert.deepEqual(await runNightlyDigests(runStartedAt), { day: sampleDay, processed: 1 });
+  assert.equal(digestRows.length, 1);
+  assert.equal(digestRows[0].id, initial.id);
+  assert.deepEqual(digestRows[0].actions, [
+    { ...initial.actions[0], status: "approved" },
+    { ...initial.actions[1], status: "dismissed" },
+  ]);
+});
 
 test("approved and dismissed actions survive regeneration and diary reload", async () => {
   const a = browser();
