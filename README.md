@@ -1,5 +1,36 @@
 # mind-mirror
 
+mind-mirror is a mobile-friendly web diary that groups the day’s thoughts and suggests up to three things to do tomorrow.
+
+I built it because I’d end the day replaying a frustrating meeting while forgetting the follow-up I’d promised or the shot I’d finally hit cleanly at cricket. I wanted one place to put all three thoughts and sort them out later.
+
+## How it works
+
+Write a note in your own words and tap **Save thought**. At the end of the day, tap **Reflect on today** to see your notes grouped by task, work, health, knowledge, vents and wholesome moments.
+
+**Tomorrow’s Top 3 Actions** pairs each suggestion with the original note. You can approve or dismiss it. A vent on its own stays in the reflection without becoming a task.
+
+## Try the sample day
+
+1. Tap **Load Sample Messy Day** to open ten notes in a separate demo diary.
+2. Tap **Reflect on sample day**. Find the complaint about three meetings under **Vent/Negative Thought** and the cricket shot under **Wholesome Moment**.
+3. Scroll to the three suggestions below. Tap **Approve** on one and **Dismiss** on another. Reflect again to see both decisions preserved.
+4. Tap **Return to my diary** to go back to your own notes.
+
+| Sample thought | Suggested action for tomorrow |
+| --- | --- |
+| ugh forgot to reply to Priya about the revised numbers. I’ll send them when I open my laptop tomorrow | Send Priya the revised numbers when I open my laptop. |
+| knee was weird after cricket. gonna skip tomorrow’s run and take a walk instead | Replace the planned run with a walk. |
+| that article on database indexes finally clicked. gonna try the example tomorrow over lunch | Try the example from the article on database indexes over lunch. |
+
+## Current limits
+
+- A browser cookie links you to your diary. If you clear it, you lose access. There’s no account or cross-device sync.
+- Diary days use Asia/Kolkata time. English phrase rules can miss indirect commitments. Approving a suggestion saves your decision without scheduling a reminder.
+- The service worker caches only the offline page. Reading and saving notes require a connection. If you open the app offline after a previous visit, reconnect and tap **Retry**.
+
+## Run locally
+
 Use Node.js 24 and a MongoDB database. Add the connection settings to `.env.local` in the project root.
 
 ```dotenv
@@ -12,4 +43,4 @@ npm ci --engine-strict
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). A browser profile keeps its diary through a cookie. **Load Sample Messy Day** opens the ten sample thoughts in a separate demo diary.
+Open [localhost:3000](http://localhost:3000).
