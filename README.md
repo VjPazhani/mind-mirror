@@ -38,9 +38,14 @@ MONGODB_URI=mongodb://127.0.0.1:27017
 MONGODB_DB=mind_mirror
 ```
 
+For Atlas, copy the Node.js driver connection string into `MONGODB_URI` in `.env.local`. Replace the password placeholder with the URL-encoded database user password. Allow your current IP in Atlas and grant the user read and write access to `mind_mirror`. Keep credentials out of Git.
+
 ```sh
 npm ci --engine-strict
+npm run check:db
 npm run dev
 ```
+
+`check:db` pings MongoDB and checks read access without displaying diary entries or changing data. An existing shell variable overrides the corresponding value in `.env.local`. To verify writes, save a sample thought in your personal diary and reload.
 
 Open [localhost:3000](http://localhost:3000).
