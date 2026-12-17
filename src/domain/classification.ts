@@ -9,7 +9,7 @@ const wholesome = /\b(?:grateful|proud|laughed|laughing|grinned|made my day|smal
 
 const commitmentRules = [
   { cue: /\b(?:i'll|i will|i'm going to|i am going to|(?:i'm )?gonna|i plan to)\s+/i, confidence: 0.95 },
-  { cue: /\b(?:i (?:need|have) to|i gotta|gotta|need to|must)\s+/i, confidence: 0.85 },
+  { cue: /\b(?:i have to|(?:i )?(?:need to|gotta|must))\s+/i, confidence: 0.85 },
   { cue: /\b(?:i can|i could)\s+/i, confidence: 0.75 },
 ];
 const nextDayCue = /\b(?:tomorrow|tmrw|tmr)\b(?!')/i;

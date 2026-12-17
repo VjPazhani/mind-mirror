@@ -76,6 +76,8 @@ for (const raw of [
   "I’ll call Raj tomorrow?",
   "She said I’ll call Raj tomorrow.",
   "Raj needs to call Maya tomorrow.",
+  "Raj must call Maya tomorrow.",
+  "I must not call Maya tomorrow.",
   "Raj is gonna call Maya tomorrow.",
   "I don't think I'll call Raj tomorrow.",
   "I’ll call Raj, not tomorrow.",
@@ -93,6 +95,9 @@ for (const raw of [
 for (const [raw, expected] of [
   ["Tomorrow morning I will call Raj.", "Call Raj in the morning."],
   ["I will call Raj tomorrow morning.", "Call Raj in the morning."],
+  ["I must submit the application tomorrow before the 9am deadline.", "Submit the application before the 9am deadline."],
+  ["Tomorrow morning I must call Maya.", "Call Maya in the morning."],
+  ["Must call Maya tomorrow.", "Call Maya."],
   ["I'll email maya@example.com tomorrow.", "Email maya@example.com."],
   ["I'll pay $12.50 tomorrow.", "Pay $12.50."],
   ["I'll call Raj tomorrow at 9.30.", "Call Raj at 9.30."],
