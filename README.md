@@ -49,3 +49,11 @@ npm run dev
 `check:db` pings MongoDB and checks read access without displaying diary entries or changing data. An existing shell variable overrides the corresponding value in `.env.local`. To verify writes, save a sample thought in your personal diary and reload.
 
 Open [localhost:3000](http://localhost:3000).
+
+## Nightly digests
+
+The [nightly workflow](.github/workflows/nightly-digests.yml) is scheduled for 00:15 Asia/Kolkata. It processes personal diaries with at least one thought from the previous day and skips sample diaries.
+
+1. Set the repository Actions secret `MONGODB_URI` to a complete connection string. GitHub runners cannot read your local `.env.local`.
+2. If your database name differs from `mind_mirror`, set the Actions variable `MONGODB_DB` to the same name the app uses.
+3. Run **Actions → Nightly digests → Run workflow** on `main`. Check the target date and processed workspace count in **Generate previous-day digests**. A count of zero is valid when no personal diary had entries that day.
