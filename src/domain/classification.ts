@@ -49,8 +49,16 @@ function* splitClauses(text: string) {
   if (start < text.length) yield { clause: text.slice(start).trim(), start };
 }
 
+// Expand only promises at the start of a clause. A standalone "I'd" can be hypothetical.
+function expandPromise(clause: string): string {
+  const call = /^(?:i )?promised (?!me |myself )([\p{L}][\p{L}\p{M}'-]*) a call (?=(?:tomorrow|tmrw?|at|by|before|after)\b)/iu;
+  const promise = /^(?:i )?(?:promised to|(?:told|promised) (?!me )[\p{L}][\p{L}\p{M}'-]* i(?:'d| would)) /iu;
+  return clause.replace(call, "I'll call $1 ").replace(promise, "I'll ");
+}
+
 function findCommitment(text: string) {
-  for (const { clause, start } of splitClauses(text)) {
+  for (const { clause: original, start } of splitClauses(text)) {
+    const clause = expandPromise(original);
     if (uncertain.test(clause) || otherDay.test(clause) || clause.endsWith("?")) {
       continue;
     }
