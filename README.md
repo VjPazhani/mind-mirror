@@ -10,12 +10,19 @@ Write a note in your own words and tap **Save thought**. At the end of the day, 
 
 **Tomorrow’s Top 3 Actions** pairs each suggestion with the original note. You can approve or dismiss it. A vent on its own stays in the reflection without becoming a task.
 
+## Appearance
+
+Open the theme menu beside **Mind Mirror**. **Automatic** follows the device clock, switching to Morning at 5 AM, Evening at 4 PM and Night at 7 PM. Choose any scene, including Winter, to keep it all day. Theme and animation preferences stay in this browser.
+
+Turn off **Animations** to pause the scenery and example text. The app also respects the device’s reduced-motion setting. Examples disappear when you focus the writing area and are never saved.
+
 ## Try the sample day
 
-1. Tap **Load Sample Messy Day** to open ten notes in a separate demo diary.
-2. Tap **Reflect on sample day**. Find the complaint about three meetings under **Vent/Negative Thought** and the cricket shot under **Wholesome Moment**.
-3. Scroll to the three suggestions below. Tap **Approve** on one and **Dismiss** on another. Reflect again to see both decisions preserved.
-4. Tap **Return to my diary** to go back to your own notes.
+1. Tap **Load Sample Messy Day** (or **Try sample** on a small screen) to open ten notes in a separate demo diary.
+2. Tap **Reflect on sample day**. If a reflection is already saved, open **Reflection** on mobile or look beside the notes on desktop.
+3. Expand a suggestion to see its source. Tap **Approve** on one and **Dismiss** on another. Tap **Refresh reflection** to see both decisions preserved.
+4. Open **What felt heavy** to find the complaint about three meetings and **Good moments** to find the cricket shot.
+5. Tap **My diary** on mobile or **Return to my diary** on desktop to go back to your own notes.
 
 | Sample thought | Suggested action for tomorrow |
 | --- | --- |

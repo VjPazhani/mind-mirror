@@ -1,1 +1,137 @@
 @import "tailwindcss";
+
+@theme {
+  --color-paper: #fcf8ef;
+  --color-surface: #fcfaef;
+  --color-line: #adbca4;
+  --color-ink: #082d20;
+  --color-subtle: #40594a;
+  --color-pine: #244d23;
+  --color-sage: #e6ead7;
+  --color-peach: #f5e6d8;
+  --font-display: Georgia, "Times New Roman", serif;
+}
+
+.journal {
+  color-scheme: light;
+  --sky: #e3efe5;
+  --horizon: #ffedc8;
+}
+
+[data-theme="evening"] {
+  --color-paper: #fff0e7;
+  --color-surface: #ffede2;
+  --color-line: #dfa18b;
+  --color-ink: #421a10;
+  --color-subtle: #784638;
+  --color-pine: #af3b1d;
+  --color-sage: #fae0d4;
+  --color-peach: #f7d1c3;
+  --sky: #ffd9cd;
+  --horizon: #ffbf99;
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+  --color-paper: #1c2847;
+  --color-surface: #304166;
+  --color-line: #839aca;
+  --color-ink: #f6f8ff;
+  --color-subtle: #cedbf5;
+  --color-pine: #bfd1ff;
+  --color-sage: #304267;
+  --color-peach: #49394f;
+  --sky: #0d1a3c;
+  --horizon: #263f70;
+}
+
+[data-theme="winter"] {
+  --color-paper: #ebf6fe;
+  --color-surface: #e7f5ff;
+  --color-line: #82b3cf;
+  --color-ink: #032d47;
+  --color-subtle: #365973;
+  --color-pine: #004654;
+  --color-sage: #d9ecf8;
+  --color-peach: #efe3e5;
+  --sky: #c5e4ff;
+  --horizon: #eaf6ff;
+}
+
+@layer base {
+  button:enabled, summary { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid var(--color-pine); outline-offset: 3px; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto max-w-2xl px-4 sm:px-7 lg:max-w-6xl lg:px-10;
+  }
+  .heading {
+    @apply text-[clamp(1.1rem,5vw,1.35rem)] leading-6 font-bold tracking-tight;
+  }
+  .control {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-pine transition-colors enabled:hover:bg-sage disabled:opacity-60;
+  }
+  .primary {
+    @apply border-transparent bg-pine text-paper enabled:hover:bg-pine/90 disabled:opacity-85;
+  }
+  .notice {
+    @apply rounded-xl bg-peach px-4 py-3 text-sm font-medium wrap-anywhere;
+  }
+  .writing-area { min-height: 6.5rem; }
+  @media (min-width: 64rem) { .writing-area { min-height: 8.75rem; } }
+  @media (max-height: 44rem) { .writing-area { min-height: 5rem; } }
+  @media (max-height: 37.5rem) { .writing-area { min-height: 3.5rem; } }
+  .day-banner {
+    position: relative;
+    overflow: hidden;
+    height: clamp(12.25rem, 61vw, 20rem);
+    padding-top: clamp(1rem, 5vw, 1.75rem);
+    background: linear-gradient(var(--sky), var(--horizon));
+  }
+  .scenery {
+    position: absolute;
+    top: 0;
+    left: 60%;
+    transform: translateX(-60%);
+    height: 100%;
+    aspect-ratio: 2;
+    pointer-events: none;
+  }
+  .day-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 72% 60% at 15% 18%, color-mix(in srgb, var(--sky) 55%, transparent), transparent);
+    pointer-events: none;
+  }
+  .day-banner .wrap { z-index: 1; }
+  @media (width < 40rem) and (max-height: 44rem) {
+    .day-banner { height: max(50vw, 10rem); padding-top: .625rem; }
+  }
+  @media (min-width: 40rem) {
+    .day-banner { height: clamp(16rem, 23vw, 21rem); padding-top: 0; }
+    .day-banner .wrap { display: flex; flex-direction: column; justify-content: center; height: 100%; }
+    .scenery {
+      left: auto;
+      right: 0;
+      transform: none;
+      mask-image: linear-gradient(to right, transparent, black 31%);
+    }
+  }
+  @media (min-width: 40rem) and (max-width: 62rem) {
+    .scenery { mask-image: linear-gradient(to right, transparent 6%, black 47%); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .journal[data-motion="on"] { transition: background-color .35s, color .35s; }
+    .journal[data-motion="on"] .scenery { animation: scene-arrival .45s ease-out; }
+    @keyframes scene-arrival {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+  }
+}

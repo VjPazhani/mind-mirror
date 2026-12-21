@@ -4,14 +4,14 @@ import "./globals.css";
 import { ServiceWorker } from "../components/service-worker";
 
 export const metadata: Metadata = {
-  title: "mind-mirror",
+  title: "Mind Mirror",
   description: "A daily diary for thoughts, reflections, and tomorrow's actions.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="bg-stone-50 font-sans text-stone-900 antialiased">
+      <body className="bg-paper font-sans text-ink antialiased">
         <ServiceWorker />
         {children}
       </body>
