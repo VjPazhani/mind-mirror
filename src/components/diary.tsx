@@ -6,8 +6,10 @@ import { DayBanner, Wordmark } from "./journal-header.tsx";
 import { Reflection } from "./reflection.tsx";
 import { Composer, SamplePreview, ThoughtFeed } from "./thoughts.tsx";
 import { ThemePicker, useJournalTheme } from "./theme-picker.tsx";
+import { diaryKey, pendingNotes, queueNote, syncNotes } from "../../public/offline-queue.js";
 
 interface DiaryDay {
+  workspaceId: string;
   day: string;
   thoughts: Thought[];
   digest: DailyDigest | null;
@@ -42,6 +44,9 @@ export function Diary() {
   const [view, setView] = useState<"Thoughts" | "Reflection">("Thoughts");
   const [pending, setPending] = useState<Operation>();
   const [error, setError] = useState("");
+  const [queued, setQueued] = useState<{ id: string; text: string }[]>([]);
+  const [syncNotice, setSyncNotice] = useState("");
+  const personalId = personal?.workspaceId;
   const busy = !!pending || (!personal && !error);
 
   useEffect(() => {
@@ -53,6 +58,49 @@ export function Diary() {
       });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!personalId) return;
+    const workspaceId = personalId;
+    let active = true;
+    let running = false;
+    async function refresh() {
+      try {
+        localStorage.setItem(diaryKey, workspaceId);
+        const notes = pendingNotes(workspaceId);
+        setQueued(notes);
+        if (running || !navigator.onLine || !notes.length) return;
+        running = true;
+        try {
+          await syncNotes(workspaceId);
+          const diary = await loadPersonalDiary();
+          if (active) {
+            setPersonal(current => current?.workspaceId === diary.workspaceId && current.day === diary.day
+              ? { ...current, thoughts: diary.thoughts }
+              : diary);
+            setQueued(pendingNotes(workspaceId));
+            setSyncNotice("Synced to diary.");
+          }
+        } finally {
+          running = false;
+        }
+      } catch {
+        if (active) setSyncNotice("Could not sync. Check your connection and device storage.");
+      }
+    }
+    void refresh();
+    window.addEventListener("online", refresh);
+    window.addEventListener("storage", refresh);
+    window.addEventListener("diary-queued", refresh);
+    const timer = window.setInterval(refresh, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("storage", refresh);
+      window.removeEventListener("diary-queued", refresh);
+    };
+  }, [personalId]);
 
   async function run(name: Operation, operation: () => Promise<void>) {
     setPending(name);
@@ -69,18 +117,11 @@ export function Diary() {
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void run("save", async () => {
-      const thought = await request<Thought>("/api/thoughts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: draft }),
-      });
+      if (!personalId) throw new Error("Open your diary before saving.");
+      queueNote(personalId, draft);
       setDraft("");
-      if (personal?.day === thought.day) {
-        setPersonal({ ...personal, thoughts: [...personal.thoughts, thought] });
-      } else {
-        setPersonal({ day: thought.day, thoughts: [thought], digest: null });
-        setPersonal(await loadPersonalDiary());
-      }
+      setSyncNotice("");
+      window.dispatchEvent(new Event("diary-queued"));
     });
   }
 
@@ -230,10 +271,15 @@ export function Diary() {
           <div className="wrap grid items-start gap-6 pt-5 sm:pt-7 lg:grid-cols-2 lg:gap-12 lg:pt-9 [@media(max-height:600px)]:gap-y-3 [@media(max-height:600px)]:pt-3">
             <div className={reflecting ? "hidden lg:block" : ""}>
               {!demo && (
-                <Composer draft={draft} setDraft={setDraft} save={save} saving={pending === "save"} busy={busy}
+                <><Composer draft={draft} setDraft={setDraft} save={save} saving={pending === "save"} busy={busy}
                   theme={appearance.theme} animate={appearance.animate} />
+                {queued.length > 0 && <section className="mt-3" aria-label="Pending thoughts">
+                  <p role="status">Saved on this device</p>
+                  <ul>{queued.map(note => <li className="wrap-anywhere" key={note.id}>{note.text}</li>)}</ul>
+                </section>}
+                {syncNotice && <p role="status">{syncNotice}</p>}</>
               )}
-              {!hasNotes && !visible.digest && <div className="mt-2 hidden lg:block">{emptyDay}</div>}
+              {!hasNotes && !queued.length && !visible.digest && <div className="mt-2 hidden lg:block">{emptyDay}</div>}
               {hasNotes && (
                 <div className={demo ? "space-y-5" : "mt-5 space-y-5"}>
                   <div className="lg:hidden">{reflectButton}</div>

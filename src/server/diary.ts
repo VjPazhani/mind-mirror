@@ -3,9 +3,15 @@ import { createThought } from "../domain/classification.ts";
 import { sampleDay, sampleThoughts } from "../fixtures/sample-day.ts";
 import { collections } from "./mongodb.ts";
 
-export async function captureThought(workspaceId: string, text: string) {
-  const thought = createThought({ id: randomUUID(), workspaceId, text, capturedAt: new Date().toISOString() });
+export async function captureThought(workspaceId: string, text: string, receipt?: { id: string; capturedAt: string }) {
+  const thought = createThought({ id: randomUUID(), capturedAt: new Date().toISOString(), ...receipt, workspaceId, text });
   const { thoughts } = await collections();
+  if (receipt) {
+    const { workspaceId, id, ...fields } = thought;
+    return thoughts.findOneAndUpdate({ workspaceId, id }, { $setOnInsert: fields }, {
+      upsert: true, returnDocument: "after", projection: { _id: 0 },
+    });
+  }
   await thoughts.insertOne({ ...thought });
   return thought;
 }
@@ -17,7 +23,7 @@ export async function listDiary(workspaceId: string, day: string) {
     thoughts.find(filter, { projection: { _id: 0 } }).sort({ capturedAt: 1, id: 1 }).toArray(),
     digests.findOne(filter, { projection: { _id: 0, version: 0, previousDecisions: 0 } }),
   ]);
-  return { day, thoughts: entries, digest };
+  return { workspaceId, day, thoughts: entries, digest };
 }
 
 export async function loadSampleDay(workspaceId: string) {

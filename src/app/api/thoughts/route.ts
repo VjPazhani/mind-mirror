@@ -35,5 +35,17 @@ export const POST = diaryRoute(async (request) => {
 
   const session = await readSession(request);
   if (!session) return diaryJson({ error: "Open your diary before saving." }, 401);
+  if (body && typeof body === "object" && "id" in body) {
+    if (mode !== "personal" || !("workspaceId" in body) || body.workspaceId !== session.personal) {
+      return diaryJson({ error: "This thought belongs to a different diary." }, 409);
+    }
+    if (typeof body.id !== "string" || !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(body.id)
+      || !("capturedAt" in body) || typeof body.capturedAt !== "string"
+      || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(body.capturedAt)
+      || !Number.isFinite(Date.parse(body.capturedAt))) {
+      return diaryJson({ error: "Invalid offline capture." }, 400);
+    }
+    return diaryJson(await captureThought(session.personal, text, { id: body.id, capturedAt: body.capturedAt }), 201);
+  }
   return diaryJson(await captureThought(session[mode], text), 201);
 });

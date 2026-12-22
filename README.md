@@ -2,7 +2,7 @@
 
 **[Try Mind Mirror](https://mind-mirror-lovat.vercel.app/)** — choose **Load Sample Messy Day**, then **Reflect on sample day** to see which thoughts become suggestions for tomorrow.
 
-mind-mirror is a mobile-friendly web diary that groups the day’s thoughts and suggests up to three things to do tomorrow.
+Mind Mirror is a mobile-first Progressive Web App (PWA). It groups the day’s thoughts and suggests up to three things to do tomorrow. On supported mobile browsers you can add it to your home screen.
 
 I built it because I’d end the day replaying a frustrating meeting while forgetting the follow-up I’d promised or the shot I’d finally hit cleanly at cricket. I wanted one place to put all three thoughts and sort them out later.
 
@@ -34,9 +34,9 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 ## Current limits
 
-- A browser cookie links you to your diary. If you clear it, you lose access. There’s no account or cross-device sync.
+- You can start writing without signing in. A cookie links this browser profile to an anonymous diary, and the server scopes reads and writes to that workspace. Anyone using the same browser profile can open it. Clearing the cookie loses access, and v1 has no account recovery or cross-device sync.
 - Diary days use Asia/Kolkata time. English phrase rules can miss indirect commitments. Approving a suggestion saves your decision without scheduling a reminder.
-- The service worker caches only the offline page. Reading and saving notes require a connection. If you open the app offline after a previous visit, reconnect and tap **Retry**.
+- Open your personal diary online once to enable offline capture. **Save thought** stores pending notes in this browser (“Saved on this device”). They survive refresh and sync when the diary is open and connected again. Clearing site data removes pending notes. Reflections and previously synced entries require internet.
 
 ## Run locally
 
