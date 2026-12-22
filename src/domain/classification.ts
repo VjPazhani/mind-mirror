@@ -6,6 +6,9 @@ const knowledge = /\b(?:learned|found out|clicked|article|tutorial|how does|reve
 const work = /\b(?:office|work|standup|meetings?|coworker|client|slides?|revised numbers|manager|deadline|laptop)\b/i;
 const vent = /\b(?:ugh|awful|frustrated|annoyed|stressed|overwhelmed|hate|what did we even do)\b/i;
 const wholesome = /\b(?:grateful|proud|laughed|laughing|grinned|made my day|small win|wholesome)\b/i;
+// Someone set something aside for the writer. Require both the gift and its recipient.
+const savedForMe = /\bsaved\s+(?:me\s+(?:a seat|a spot|the last\s+\w+)|(?:a seat|a spot|the last(?:\s+[\w'-]+){1,4})\s+for me)\b/i;
+const unrealizedGesture = /\b(?:no one|nobody|never|not|wish|if|maybe)\b|n't\b/i;
 
 const commitmentRules = [
   { cue: /\b(?:i'll|i will|i'm going to|i am going to|(?:i'm )?gonna|i plan to)\s+/i, confidence: 0.95 },
@@ -139,6 +142,11 @@ export function classifyThought(text: string): Category {
   if (findCommitment(normalized)) return work.test(normalized) ? "Work" : "Action/Task";
   if (vent.test(normalized)) return "Vent/Negative Thought";
   if (wholesome.test(normalized)) return "Wholesome Moment";
+  for (const { clause } of splitClauses(normalized)) {
+    if (savedForMe.test(clause) && !unrealizedGesture.test(clause) && !clause.endsWith("?")) {
+      return "Wholesome Moment";
+    }
+  }
   if (work.test(normalized)) return "Work";
   // General observations use the Knowledge category.
   return "Knowledge";

@@ -40,6 +40,34 @@ function capture(text: string) {
   return createThought({ id: "note", workspaceId: "diary", capturedAt: "2026-12-03T18:29:59Z", text });
 }
 
+test("saving the last mango slice is a wholesome moment", () => {
+  const thought = capture("My sister saved me the last mango slice.");
+  assert.equal(thought.category, "Wholesome Moment");
+  assert.equal(extractImplicitAction(thought), undefined);
+});
+
+const freshNotes: readonly (readonly [string, Category, string?])[] = [
+  ["Amma saved the last dosa for me. still warm too", "Wholesome Moment"],
+  ["Neha saved me a seat on the packed bus", "Wholesome Moment"],
+  ["My coworker saved me the last slice of cake!", "Wholesome Moment"],
+  ["Ugh, everyone squeezed past me at the bus stop again.", "Vent/Negative Thought"],
+  ["Wish I could sleep through the alarm for once.", "Health"],
+  ["That tutorial saved me a whole afternoon of guessing.", "Knowledge"],
+  ["Saved the last slide for my manager.", "Work"],
+  ["Nobody saved me a seat. So annoyed.", "Vent/Negative Thought"],
+  ["My brother laughed so hard he spilled his tea.", "Wholesome Moment"],
+  ["I'll bring the spare charger tomorrow.", "Action/Task", "Bring the spare charger."],
+  ["Ugh, missed the deadline. I'll email the client tomorrow.", "Work", "Email the client."],
+  ["Jo saved me a seat. I'll call Jo tomorrow.", "Action/Task", "Call Jo."],
+];
+
+for (const [index, [text, category, action]] of freshNotes.entries()) {
+  test(`fresh diary note ${index + 1}: ${text}`, () => {
+    const thought = capture(text);
+    assert.deepEqual([thought.category, extractImplicitAction(thought)?.text], [category, action]);
+  });
+}
+
 for (const [index, [raw, category, actionText]] of stageOneExamples.entries()) {
   test(`Stage 1 example ${index + 1} classifies as ${category}`, () => {
     const thought = capture(raw);
