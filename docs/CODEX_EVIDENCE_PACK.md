@@ -1,5 +1,20 @@
 # Codex Evidence Pack
 
+## Eight-stage guide
+
+| Stage | What Codex did and what we learned | Evidence |
+| --- | --- | --- |
+| Understand | Turned the diary problem into ten messy examples with expected outcomes. A vent should stay in the reflection, while a promise can become a next-day action. | [Problem and examples](PROBLEM.md) |
+| Plan | Separated classification from storage so the same inputs could be tested offline. Defined the workspace boundary and the sample-day flow before implementation. | [MVP plan](PLAN.md) |
+| Build | Implemented MongoDB persistence, personal and demo workspaces, and repeatable sample loading. GPT-6.2 Sol at Medium fit an implementation whose boundaries were already specified. | [Persistence implementation](https://github.com/VjPazhani/mind-mirror/commit/7186309d) |
+| Test | Exercised the ten original examples, then tested three fresh notes in the public browser. Only the promise produced an action. The approved action survived reload, and inspection exposed a happy moment misclassified as Knowledge. | [Domain tests](https://github.com/VjPazhani/mind-mirror/pull/4) · [Public diary](https://mind-mirror-lovat.vercel.app/) |
+| Review | Reproduced a review finding where an older tab could overwrite a newer reflection. GPT-6.2 Astra at High handled the overlapping writes. The regression failed before the fix and all 55 tests passed afterward. | [Race fix](https://github.com/VjPazhani/mind-mirror/commit/db62a54b9840a3c0ccd05415cf794168aadec78a) · [Passing CI](https://github.com/VjPazhani/mind-mirror/actions/runs/47857788754) |
+| Document | Recorded exactly which Atlas operations the local checks exercised. GPT-5.6 Luna at Light suited writing up already verified engineering results. | [Atlas evidence update](https://github.com/VjPazhani/mind-mirror/pull/11) |
+| Ship | Deployed production and a separate PR preview on Vercel. After Atlas rejected the first preview login, repeated the test with corrected credentials and permissions. A fresh API read restored the ten sample thoughts and both action decisions. | [Deployment PR](https://github.com/VjPazhani/mind-mirror/pull/17) · [Verified preview](https://mind-mirror-4fn0v81v5-vjpazhani.vercel.app/) |
+| Automate | Configured the nightly digest workflow and PR checks. A manual workflow run processed one seeded personal diary. A fresh Atlas connection found one digest with six moments and three actions. This check exercised the manual trigger. | [Nightly run](https://github.com/VjPazhani/mind-mirror/actions/runs/50635212747/job/156249194446) · [PR checks](https://github.com/VjPazhani/mind-mirror/actions/runs/50865010662) |
+
+## Detailed execution log
+
 | Stage | Date | Goal | Codex Capability | Model & Effort | Why This Effort Level | PR / Commit Link |
 | --- | --- | --- | --- | --- | --- | --- |
 | Stage 1 (Understand) | 2026-11-29 | Define problem spec, starter AGENTS.md, and evidence log | Repo documentation & problem framing | GPT-6.2 Sol (Medium) | Medium effort gives strong edge-case framing and clear guidelines without burning Astra quota on non-code docs | [PR #1](https://github.com/VjPazhani/mind-mirror/pull/1) |
