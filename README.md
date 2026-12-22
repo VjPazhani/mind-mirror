@@ -1,5 +1,7 @@
 # mind-mirror
 
+**[Try Mind Mirror](https://mind-mirror-lovat.vercel.app/)** — choose **Load Sample Messy Day**, then **Reflect on sample day** to see which thoughts become suggestions for tomorrow.
+
 mind-mirror is a mobile-friendly web diary that groups the day’s thoughts and suggests up to three things to do tomorrow.
 
 I built it because I’d end the day replaying a frustrating meeting while forgetting the follow-up I’d promised or the shot I’d finally hit cleanly at cricket. I wanted one place to put all three thoughts and sort them out later.
@@ -56,6 +58,21 @@ npm run dev
 `check:db` pings MongoDB and checks read access without displaying diary entries or changing data. An existing shell variable overrides the corresponding value in `.env.local`. To verify writes, save a sample thought in your personal diary and reload.
 
 Open [localhost:3000](http://localhost:3000).
+
+## CI and deployment
+
+[GitHub Actions](.github/workflows/ci.yml) runs a clean install, lint, typecheck, unit tests and a production build on each pull request using Node.js 24. These checks run without database credentials.
+
+Use [Vercel’s GitHub integration](https://vercel.com/docs/git/vercel-for-github) to deploy the repository root with [vercel.json](vercel.json). Set the production branch to `main` and keep automatic deployments enabled. Each feature branch gets a preview URL on the PR. Fork previews require approval before they can use preview credentials.
+
+| Vercel environment | Server-side settings |
+| --- | --- |
+| Preview | Set `MONGODB_URI` to a user restricted to a test database and set `MONGODB_DB` to that database, e.g. `mind_mirror_preview`. |
+| Production | Set `MONGODB_URI` and `MONGODB_DB` for the same database used by the nightly workflow. |
+
+Keep both variables private. Allow the deployment to connect through Atlas and redeploy after changing variables. GitHub Actions secrets and local environment files are separate from Vercel settings.
+
+Before merging, check **checks** on the latest commit and open the Vercel preview. Load the sample, reflect, approve one suggestion and refresh to verify it persisted. Merging into `main` triggers a production deployment. Confirm the deployment shows the merge commit, then repeat the sample check on the production URL.
 
 ## Nightly digests
 
