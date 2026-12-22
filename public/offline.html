@@ -9,13 +9,20 @@
     body { margin: 0; background: #fafaf9; color: #1c1917; font-family: Arial, sans-serif; }
     main { max-width: 32rem; margin: 0 auto; padding: 4rem 1.25rem; }
     p { line-height: 1.6; color: #57534e; }
-    a { display: inline-block; min-height: 44px; box-sizing: border-box; padding: .75rem 1.25rem; border-radius: .5rem; background: #1c1917; color: white; text-decoration: none; }
+    a, button { display: inline-block; min-height: 44px; box-sizing: border-box; padding: .75rem 1.25rem; border-radius: .5rem; background: #1c1917; color: white; text-decoration: none; }
+    textarea { display: block; width: 100%; box-sizing: border-box; margin: .5rem 0; padding: .75rem; font: inherit; }
+    li { overflow-wrap: anywhere; }
   </style>
 </head>
 <body><main>
   <p>mind-mirror</p>
   <h1>You’re offline</h1>
-  <p>Diary access and saving thoughts require an internet connection. Reconnect and try again.</p>
+  <p>Save thoughts here while offline. Keep the diary open or reopen it after reconnecting to sync.</p>
+  <form hidden><label for="thought">What’s on your mind?</label>
+    <textarea id="thought" required maxlength="5000" rows="3"></textarea><button>Save thought</button>
+  </form>
+  <p role="status"></p><ul aria-label="Pending thoughts"></ul>
   <a href="/">Retry</a>
+  <script type="module" src="/offline-page.js"></script>
 </main></body>
 </html>

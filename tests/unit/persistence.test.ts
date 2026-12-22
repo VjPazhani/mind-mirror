@@ -27,6 +27,13 @@ const memoryCollections = {
     findOne(filter: Partial<WorkspaceSession>) { return sessions.find((row) => matches(row, filter)) ?? null; },
   },
   thoughts: {
+    findOneAndUpdate(filter: Partial<Thought>, update: { $setOnInsert: Partial<Thought> }) {
+      const existing = stored.find(row => matches(row, filter));
+      if (existing) return existing;
+      const row = { ...filter, ...update.$setOnInsert } as Thought;
+      stored.push(row);
+      return row;
+    },
     insertOne(row: Thought) { stored.push({ ...row }); },
     findOne(filter: Partial<Thought>) { return stored.find((row) => matches(row, filter)) ?? null; },
     find(filter: Partial<Thought>) {
@@ -104,6 +111,21 @@ function browser() {
 }
 
 const personalPath = "/api/thoughts?day=" + sampleDay;
+test("retrying an offline save after midnight keeps one thought on its capture day in its original diary", async () => {
+  const a = browser();
+  const b = browser();
+  const { workspaceId } = await a(list, personalPath);
+  await b(list, personalPath);
+  const payload = { workspaceId, id: "3029946c-31df-4029-88b7-8d9d18751614", text: "Last bus home",
+    capturedAt: sampleDay + "T18:29:00.000Z" };
+  mock.timers.setTime(Date.parse(sampleDay + "T18:31:00.000Z"));
+  await b(save, "/api/thoughts", "POST", payload, 409);
+  await Promise.all([a(save, "/api/thoughts", "POST", payload), a(save, "/api/thoughts", "POST", payload)]);
+  const diary = await a(list, personalPath);
+  assert.deepEqual(diary.thoughts.map((t: Thought) => [t.id, t.text, t.capturedAt]),
+    [[payload.id, payload.text, payload.capturedAt]]);
+  assert.equal(stored.length, 1);
+});
 beforeEach(() => {
   stored.length = 0;
   sessions.length = 0;
