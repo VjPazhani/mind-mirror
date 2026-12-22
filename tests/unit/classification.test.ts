@@ -5,9 +5,9 @@ import type { Category } from "../../src/domain/models.ts";
 
 const stageOneExamples: readonly (readonly [string, Category, string?])[] = [
   [
-    "ugh forgot to reply to Priya about the revised numbers. I’ll send them when I open my laptop tomorrow",
+    "ugh forgot to reply to Mo about the revised numbers. I’ll send them when I open my laptop tomorrow",
     "Work",
-    "Send Priya the revised numbers when I open my laptop.",
+    "Send Mo the revised numbers when I open my laptop.",
   ],
   [
     "milk’s gone again lol. I can grab some on the way home tomorrow",

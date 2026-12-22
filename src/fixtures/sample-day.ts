@@ -1,7 +1,7 @@
 export const sampleDay = "2026-11-29";
 
 const notes = [
-  "ugh forgot to reply to Priya about the revised numbers. I’ll send them when I open my laptop tomorrow",
+  "ugh forgot to reply to Mo about the revised numbers. I’ll send them when I open my laptop tomorrow",
   "milk’s gone again lol. I can grab some on the way home tomorrow",
   "knee was weird after cricket. gonna skip tomorrow’s run and take a walk instead",
   "that article on database indexes finally clicked. gonna try the example tomorrow over lunch",

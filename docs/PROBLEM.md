@@ -21,7 +21,7 @@ Work loose ends, worries, ideas, and good moments pile up during the day. Carryi
 
 | Raw thought | Category | Label | Expected next-day action |
 | --- | --- | --- | --- |
-| “ugh forgot to reply to Priya about the revised numbers. I’ll send them when I open my laptop tomorrow” | Work | Implicit task | Send Priya the revised numbers at the start of the workday. |
+| “ugh forgot to reply to Mo about the revised numbers. I’ll send them when I open my laptop tomorrow” | Work | Implicit task | Send Mo the revised numbers at the start of the workday. |
 | “milk’s gone again lol. I can grab some on the way home tomorrow” | Action/Task | Implicit task | Pick up milk on the way home. |
 | “knee was weird after cricket. gonna skip tomorrow’s run and take a walk instead” | Health | Implicit task | Replace the planned run with a walk. |
 | “that article on database indexes finally clicked. gonna try the example tomorrow over lunch” | Knowledge | Implicit task | Try the database-index example at lunch. |
