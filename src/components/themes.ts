@@ -15,7 +15,7 @@ export function resolveTheme(choice: ThemeChoice, localHour: number): Theme {
 }
 
 export const scenes = {
-  morning: { greeting: "Good morning", message: "A fresh start.", example: "I need to follow up with Priya…" },
+  morning: { greeting: "Good morning", message: "A fresh start.", example: "I need to follow up with Mo…" },
   evening: { greeting: "Good evening", message: "How was your day?", example: "Finally hit a perfect straight drive…" },
   night: { greeting: "Good night", message: "Take a moment to unwind.", example: "I feel like I’m falling behind…" },
   winter: { greeting: "A quiet moment", message: "Settle in and write.", example: "Mum called. That made me smile…" },

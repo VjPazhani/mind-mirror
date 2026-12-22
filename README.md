@@ -28,7 +28,7 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 | Sample thought | Suggested action for tomorrow |
 | --- | --- |
-| ugh forgot to reply to Priya about the revised numbers. I’ll send them when I open my laptop tomorrow | Send Priya the revised numbers when I open my laptop. |
+| ugh forgot to reply to Mo about the revised numbers. I’ll send them when I open my laptop tomorrow | Send Mo the revised numbers when I open my laptop. |
 | knee was weird after cricket. gonna skip tomorrow’s run and take a walk instead | Replace the planned run with a walk. |
 | that article on database indexes finally clicked. gonna try the example tomorrow over lunch | Try the example from the article on database indexes over lunch. |
 

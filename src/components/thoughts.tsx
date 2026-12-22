@@ -120,14 +120,14 @@ export function SamplePreview({ onLoad, loading, busy }: {
           {loading ? "Loading sample…" : "Load Sample Messy Day"} <span aria-hidden="true">→</span>
         </button>
         <blockquote className="px-1 font-display text-[clamp(1rem,4.4vw,1.25rem)] leading-snug italic">
-          I’ll send Priya the numbers tomorrow.
+          I’ll send Mo the numbers tomorrow.
         </blockquote>
         <p className="flex items-center gap-2 px-2 font-semibold sm:text-lg">
           <svg aria-hidden="true" className="size-5 shrink-0 text-pine" viewBox="0 0 20 20"
             stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round">
             <path d="M2 2v5q0 6 6 6h10m-5-5 5 5-5 5" />
           </svg>
-          Send Priya the numbers.
+          Send Mo the numbers.
         </p>
       </div>
     </section>
