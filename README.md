@@ -1,5 +1,7 @@
 # mind-mirror
 
+**[Try Mind Mirror](https://mind-mirror-lovat.vercel.app/)** — choose **Load Sample Messy Day**, then **Reflect on sample day** to see which thoughts become suggestions for tomorrow.
+
 mind-mirror is a mobile-friendly web diary that groups the day’s thoughts and suggests up to three things to do tomorrow.
 
 I built it because I’d end the day replaying a frustrating meeting while forgetting the follow-up I’d promised or the shot I’d finally hit cleanly at cricket. I wanted one place to put all three thoughts and sort them out later.
