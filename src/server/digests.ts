@@ -24,26 +24,27 @@ export async function regenerateDigest(workspaceId: string, day: string) {
       }
     }
 
-    const decisions = new Map(current.previousDecisions?.map(({ id, status }) => [id, status]));
-    for (const { id, status } of current.actions) {
-      if (status !== "pending") decisions.set(id, status);
+    const decisions = new Map(current.previousDecisions?.map(action => [action.id, action]));
+    for (const action of current.actions) {
+      if (action.status !== "pending") decisions.set(action.id, action);
     }
-    const actions = generated.actions.map((action) => ({
-      ...action,
-      status: decisions.get(action.id) ?? action.status,
-    }));
-    for (const { id } of actions) decisions.delete(id);
+    for (const action of generated.actions) {
+      const decision = decisions.get(action.id);
+      if (!decision) continue;
+      action.status = decision.status;
+      if (decision.followUp) action.followUp = decision.followUp;
+      decisions.delete(action.id);
+    }
 
-    const digest = { ...generated, actions };
     const result = await digests.replaceOne(
       { ...filter, version: current.version ?? { $exists: false } },
       {
-        ...digest,
+        ...generated,
         version: (current.version ?? 0) + 1,
-        previousDecisions: Array.from(decisions, ([id, status]) => ({ id, status })),
+        previousDecisions: Array.from(decisions.values()),
       },
     );
-    if (result.matchedCount) return digest;
+    if (result.matchedCount) return generated;
   }
   throw new Error("Digest changed repeatedly during regeneration.");
 }

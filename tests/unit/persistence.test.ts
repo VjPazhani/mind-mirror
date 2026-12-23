@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { NextRequest } from "next/server.js";
+import { nextDiaryDay } from "../../src/domain/dates.ts";
 import type { Thought } from "../../src/domain/models.ts";
 import { sampleDay, sampleThoughts } from "../../src/fixtures/sample-day.ts";
 import type { StoredDigest, WorkspaceSession } from "../../src/server/mongodb.ts";
@@ -36,9 +37,13 @@ const memoryCollections = {
     },
     insertOne(row: Thought) { stored.push({ ...row }); },
     findOne(filter: Partial<Thought>) { return stored.find((row) => matches(row, filter)) ?? null; },
-    find(filter: Partial<Thought>) {
+    find(filter: Partial<Thought> | { workspaceId: string; id: { $in: string[] } }) {
+      const ids = filter.id;
+      if (typeof ids === "object") {
+        return { toArray: () => stored.filter(row => row.workspaceId === filter.workspaceId && ids.$in.includes(row.id)) };
+      }
       return { sort: () => ({ toArray: async () => {
-        const snapshot = stored.filter((row) => matches(row, filter));
+        const snapshot = stored.filter((row) => matches(row, filter as Partial<Thought>));
         const overlap = afterThoughtSnapshot;
         afterThoughtSnapshot = undefined;
         await overlap?.();
@@ -54,6 +59,11 @@ const memoryCollections = {
     },
   },
   digests: {
+    find({ workspaceId, day }: { workspaceId: string; day: { $lt: string } }) {
+      return { sort: () => ({ toArray: () => digestRows
+        .filter(row => row.workspaceId === workspaceId && row.day < day.$lt)
+        .sort((a, b) => b.day.localeCompare(a.day)) }) };
+    },
     findOne(filter: Partial<StoredDigest>, options?: { projection: Record<string, number> }) {
       const found = digestRows.find((row) => matches(row, filter));
       if (!found) return null;
@@ -92,6 +102,7 @@ const { GET: list, POST: save } = await import("../../src/app/api/thoughts/route
 const { POST: seed } = await import("../../src/app/api/sample-day/route.ts");
 const { POST: regenerate } = await import("../../src/app/api/digests/route.ts");
 const { PATCH: decide } = await import("../../src/app/api/digests/[day]/actions/[id]/route.ts");
+const { GET: morning, PATCH: followUp } = await import("../../src/app/api/morning/route.ts");
 const { runNightlyDigests } = await import("../../src/server/nightly-digests.ts");
 
 function browser() {
@@ -140,6 +151,106 @@ async function changeDecision(visit: ReturnType<typeof browser>, id: string, sta
   return visit((request) => decide(request, { params }),
     `/api/digests/${sampleDay}/actions/${encodeURIComponent(id)}?workspace=${workspace}`, "PATCH", { status }, expected);
 }
+
+const tomorrow = nextDiaryDay(sampleDay);
+const morningPath = "/api/morning";
+
+async function approveForTomorrow(visit: ReturnType<typeof browser>, notes: string[]) {
+  await visit(list, personalPath);
+  for (const note of notes) await visit(save, "/api/thoughts", "POST", note);
+  const digest: StoredDigest = await visit(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.equal(digest.actions.length, notes.length);
+  for (const action of digest.actions) await changeDecision(visit, action.id, "approved");
+  return digest.actions;
+}
+
+test("the morning list crosses Kolkata midnight, keeps the quote and carries only unfinished work", async () => {
+  const visit = browser();
+  const notes = ["I'll call Maya tomorrow.", "I'll pay the bill tomorrow.", "I'll buy milk tomorrow."];
+  const [call, pay, milk] = await approveForTomorrow(visit, notes);
+  mock.timers.setTime(Date.parse(sampleDay + "T18:29:59Z"));
+  assert.deepEqual((await visit(morning, morningPath)).actions, []);
+  mock.timers.setTime(Date.parse(sampleDay + "T18:30:00Z"));
+  const initial = await visit(morning, morningPath);
+  assert.equal(initial.day, tomorrow);
+  assert.deepEqual(initial.actions.map((task: { quote: string }) => task.quote), notes);
+
+  const done = { day: tomorrow, sourceDay: sampleDay, id: call.id, status: "done" };
+  const postpone = { ...done, id: pay.id, status: "postponed" };
+  await visit(followUp, morningPath, "PATCH", done);
+  await visit(followUp, morningPath, "PATCH", postpone);
+  await visit(followUp, morningPath, "PATCH", postpone);
+  await visit(followUp, morningPath, "PATCH", { ...done, status: "postponed" }, 409);
+  await visit(regenerate, "/api/digests", "POST", { day: sampleDay });
+  const reloaded = await visit(morning, morningPath);
+  assert.deepEqual(reloaded.actions.map((task: { state: string }) => task.state), ["done", "postponed", "open"]);
+  assert.ok(digestRows[0].actions.every(action => action.status === "approved"));
+
+  mock.timers.setTime(Date.parse(tomorrow + "T18:30:00Z"));
+  await visit(followUp, morningPath, "PATCH", postpone, 409);
+  const next = await visit(morning, morningPath);
+  assert.deepEqual(next.actions.map((task: { id: string; state: string }) => [task.id, task.state]),
+    [[pay.id, "open"], [milk.id, "open"]]);
+  assert.equal(digestRows.length, 1);
+  assert.equal(stored.length, 3);
+});
+
+test("morning actions exclude other diaries, demo, pending, dismissed and future commitments", async () => {
+  const a = browser();
+  const b = browser();
+  await b(morning, morningPath, "GET", undefined, 401);
+  await b(list, personalPath);
+  const [first, second] = await approveForTomorrow(a, ["I'll message Raj tomorrow.", "I'll email Nina tomorrow."]);
+  await changeDecision(a, second.id, "dismissed");
+  await a(save, "/api/thoughts", "POST", "I'll buy tea tomorrow.");
+  const digest = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  await a(seed, "/api/sample-day", "POST");
+  const demo = await a(regenerate, "/api/digests?workspace=demo", "POST", { day: sampleDay });
+  await changeDecision(a, demo.actions[0].id, "approved", 200, "demo");
+  const done = { id: first.id, day: tomorrow, sourceDay: sampleDay, status: "done" };
+  await a(followUp, morningPath, "PATCH", { ...done, day: sampleDay }, 404);
+  mock.timers.setTime(Date.parse(tomorrow + "T06:00:00Z"));
+  assert.deepEqual((await b(morning, morningPath)).actions, []);
+  await b(followUp, morningPath, "PATCH", done, 404);
+  await a(followUp, morningPath + "?workspace=demo", "PATCH", done, 400);
+  for (const id of [second.id, digest.actions[2].id, demo.actions[0].id]) {
+    await a(followUp, morningPath, "PATCH", { ...done, id }, 404);
+  }
+  await a(followUp, morningPath, "PATCH", { ...done, status: "approved" }, 400);
+  await a(followUp, morningPath, "PATCH", { ...done, sourceDay: "invalid" }, 400);
+  const result = await a(morning, morningPath);
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.actions[0].id, first.id);
+  assert.equal(result.actions[0].state, "open");
+});
+
+test("a competing Done survives an overlapping nightly regeneration and a stale Postpone", async () => {
+  const visit = browser();
+  const [action] = await approveForTomorrow(visit, ["I'll book the tickets tomorrow."]);
+  mock.timers.setTime(Date.parse(tomorrow + "T01:00:00Z"));
+  const done = { id: action.id, sourceDay: sampleDay, day: tomorrow, status: "done" };
+  beforeDigestReplace = async () => {
+    await visit(followUp, morningPath, "PATCH", done);
+  };
+  await runNightlyDigests(tomorrow + "T01:00:00Z");
+  await visit(followUp, morningPath, "PATCH", { ...done, status: "postponed" }, 409);
+  assert.equal((await visit(morning, morningPath)).actions[0].state, "done");
+});
+
+test("approvals displaced from the top three remain actionable, including legacy saved decisions", async () => {
+  const visit = browser();
+  const [old] = await approveForTomorrow(visit, ["I could bring lunch tomorrow."]);
+  for (const name of ["Mo", "Jo", "Raj"]) await visit(save, "/api/thoughts", "POST", "I'll call " + name + " tomorrow.");
+  await visit(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.equal(digestRows[0].previousDecisions?.[0].id, old.id);
+  digestRows[0].previousDecisions = [{ id: old.id, status: "approved" }];
+  mock.timers.setTime(Date.parse(tomorrow + "T01:00:00Z"));
+  const result = await visit(morning, morningPath);
+  assert.equal(result.actions[0].text, old.text);
+  await visit(followUp, morningPath, "PATCH", { id: old.id, sourceDay: sampleDay, day: tomorrow, status: "done" });
+  await visit(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.equal((await visit(morning, morningPath)).actions[0].state, "done");
+});
 
 test("nightly digest targets the previous Kolkata day and preserves decisions on retry", async () => {
   const a = browser();
