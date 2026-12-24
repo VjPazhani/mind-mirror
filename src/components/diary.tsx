@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { diaryDay } from "../domain/dates.ts";
 import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
+import { request } from "./diary-request.ts";
 import { DayBanner, Wordmark } from "./journal-header.tsx";
+import { MorningDashboard } from "./morning-dashboard.tsx";
 import { Reflection } from "./reflection.tsx";
 import { Composer, SamplePreview, ThoughtFeed } from "./thoughts.tsx";
 import { ThemePicker, useJournalTheme } from "./theme-picker.tsx";
@@ -13,15 +16,6 @@ interface DiaryDay {
   day: string;
   thoughts: Thought[];
   digest: DailyDigest | null;
-}
-
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(path, options);
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.error ?? "The diary is temporarily unavailable. Try again.");
-  }
-  return response.json();
 }
 
 let pendingDiary: Promise<DiaryDay> | undefined;
@@ -47,6 +41,7 @@ export function Diary() {
   const [queued, setQueued] = useState<{ id: string; text: string }[]>([]);
   const [syncNotice, setSyncNotice] = useState("");
   const personalId = personal?.workspaceId;
+  const personalDay = personal?.day;
   const busy = !!pending || (!personal && !error);
 
   useEffect(() => {
@@ -58,6 +53,33 @@ export function Diary() {
       });
     return () => { active = false; };
   }, []);
+
+  // A diary left open overnight should show the new day without losing an unsaved draft.
+  useEffect(() => {
+    if (!personalDay || demo || busy) return;
+    let active = true;
+    const checkDay = async () => {
+      if (document.hidden || !navigator.onLine || diaryDay(new Date().toISOString()) <= personalDay) return;
+      try {
+        const diary = await loadPersonalDiary();
+        if (active && diary.day !== personalDay) {
+          setPersonal(diary);
+          setView("Thoughts");
+        }
+      } catch {
+        // Keep the current diary available for offline capture and retry on the next tick.
+      }
+    };
+    const timer = window.setInterval(checkDay, 30_000);
+    document.addEventListener("visibilitychange", checkDay);
+    window.addEventListener("online", checkDay);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkDay);
+      window.removeEventListener("online", checkDay);
+    };
+  }, [personalDay, demo, busy]);
 
   useEffect(() => {
     if (!personalId) return;
@@ -287,33 +309,36 @@ export function Diary() {
                 </div>
               )}
             </div>
-            <div className={!reflecting && (hasNotes || visible.digest) ? "hidden lg:block" : ""}>
-              {!hasNotes && !visible.digest ? (
-                <>
-                  {reflecting && <div className="mb-5 lg:hidden">{emptyDay}</div>}
-                  <SamplePreview onLoad={loadSample} busy={busy} loading={pending === "sample"} />
-                </>
-              ) : visible.digest ? (
-                <div className="space-y-5">
-                  {needsRefresh && (
-                    <div className="space-y-2">
-                      <p role="status" className="text-sm text-subtle">Refresh to include your latest thoughts.</p>
-                      {refreshButton}
-                    </div>
-                  )}
-                  <Reflection key={visible.digest.id + visible.digest.generatedAt} digest={visible.digest}
-                    thoughts={visible.thoughts} busy={busy} onDecision={decide} />
-                  {!needsRefresh && refreshButton}
-                </div>
-              ) : (
-                <section className="space-y-3">
-                  <h3 className="heading">Ready to reflect?</h3>
-                  <div className="space-y-5 rounded-2xl bg-sage p-5">
-                    <p>See the good moments, what felt heavy, and up to three things to take into tomorrow.</p>
-                    {reflectButton}
+            <div className="contents lg:block lg:min-w-0 lg:space-y-6">
+              {!demo && <MorningDashboard key={visible.workspaceId + visible.day} reflecting={reflecting} />}
+              <div className={!reflecting && (hasNotes || visible.digest) ? "hidden lg:block" : ""}>
+                {!hasNotes && !visible.digest ? (
+                  <>
+                    {reflecting && <div className="mb-5 lg:hidden">{emptyDay}</div>}
+                    <SamplePreview onLoad={loadSample} busy={busy} loading={pending === "sample"} />
+                  </>
+                ) : visible.digest ? (
+                  <div className="space-y-5">
+                    {needsRefresh && (
+                      <div className="space-y-2">
+                        <p role="status" className="text-sm text-subtle">Refresh to include your latest thoughts.</p>
+                        {refreshButton}
+                      </div>
+                    )}
+                    <Reflection key={visible.digest.id + visible.digest.generatedAt} digest={visible.digest}
+                      thoughts={visible.thoughts} busy={busy} onDecision={decide} />
+                    {!needsRefresh && refreshButton}
                   </div>
-                </section>
-              )}
+                ) : (
+                  <section className="space-y-3">
+                    <h3 className="heading">Ready to reflect?</h3>
+                    <div className="space-y-5 rounded-2xl bg-sage p-5">
+                      <p>See the good moments, what felt heavy, and up to three things to take into tomorrow.</p>
+                      {reflectButton}
+                    </div>
+                  </section>
+                )}
+              </div>
             </div>
           </div>
         )}

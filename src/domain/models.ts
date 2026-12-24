@@ -27,6 +27,8 @@ export interface ImplicitAction {
   /** Rule score from 0 to 1. */
   confidence: number;
   status: "pending" | "approved" | "dismissed";
+  /** Diary day when the user tapped Done or Postpone, separate from approval. */
+  followUp?: { day: string; status: "done" | "postponed" };
 }
 
 export interface DailyDigest {

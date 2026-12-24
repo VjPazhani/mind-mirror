@@ -12,6 +12,8 @@ Write a note in your own words and tap **Save thought**. At the end of the day, 
 
 **Tomorrow’s Top 3 Actions** pairs each suggestion with the original note. You can approve or dismiss it. A vent on its own stays in the reflection without becoming a task.
 
+**Today’s actions** shows your approved suggestions starting the next day in Asia/Kolkata. Open **Original thought** for context. **Done** retires the task, and **Postpone** brings it back tomorrow. Unfinished tasks stay on the list until you finish them. The dashboard belongs to your personal diary and needs a connection.
+
 ## Appearance
 
 Open the theme menu beside **Mind Mirror**. **Automatic** follows the device clock, switching to Morning at 5 AM, Evening at 4 PM and Night at 7 PM. Choose any scene, including Winter, to keep it all day. Theme and animation preferences stay in this browser.

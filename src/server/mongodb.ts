@@ -1,9 +1,10 @@
 import { MongoClient } from "mongodb";
-import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
+import type { DailyDigest, Thought } from "../domain/models.ts";
+import type { SavedDecision } from "../domain/morning.ts";
 
 export interface StoredDigest extends DailyDigest {
   version?: number;
-  previousDecisions?: Pick<ImplicitAction, "id" | "status">[];
+  previousDecisions?: SavedDecision[];
 }
 
 export interface WorkspaceSession {
