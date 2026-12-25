@@ -40,6 +40,42 @@ function capture(text: string) {
   return createThought({ id: "note", workspaceId: "diary", capturedAt: "2026-12-03T18:29:59Z", text });
 }
 
+type ExpectedAction = readonly [note: string, action?: string];
+
+const developmentNotes: readonly ExpectedAction[] = [
+  ["Must return the library book tomorrow.", "Return the library book."],
+  ["I'll bring the library book back tomorrow.", "Bring the library book back."],
+  ["Need to hand back my spare badge tomorrow.", "Hand back my spare badge."],
+  ["Ugh, another trip. I'll return those cables tomorrow.", "Return those cables."],
+  ["Return policy changes tomorrow."],
+  ["Maybe I'll return the lamp tomorrow."],
+  ["Mira said she'll return the umbrella tomorrow."],
+  ["Got a message about the return window. So annoyed."],
+  ["Return the borrowed tent tomorrow.", "Return the borrowed tent."],
+  ["I'll return to normal tomorrow."],
+];
+
+const heldOutNotes: readonly ExpectedAction[] = [
+  ["Gotta return my cousin's helmet tmrw.", "Return my cousin's helmet."],
+  ["Tomorrow morning, I will hand back the room key.", "Hand back the room key in the morning."],
+  ["The return train leaves tomorrow."],
+  ["I wish I could hand back the uniform tomorrow."],
+  ["Dev must return the camera tomorrow."],
+  ["That was a frustrating afternoon at the returns desk."],
+  ["I'll return the projector next week."],
+  ["I promised to return her charger tomorrow.", "Return her charger."],
+  ["Return tickets go on sale tomorrow."],
+  ["I'll call the repair shop tomorrow.", "Call the repair shop."],
+];
+
+for (const [group, notes] of [["development", developmentNotes], ["held-out", heldOutNotes]] as const) {
+  for (const [note, expected] of notes) {
+    test(`${group} action: ${note}`, () => {
+      assert.equal(extractImplicitAction(capture(note))?.text, expected);
+    });
+  }
+}
+
 test("saving the last mango slice is a wholesome moment", () => {
   const thought = capture("My sister saved me the last mango slice.");
   assert.equal(thought.category, "Wholesome Moment");

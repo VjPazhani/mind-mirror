@@ -23,6 +23,8 @@ const uncertainLeadIn = /\b(?:said|asked|told|pretend|wonder|don't think|not sur
 const timingLeadIn = /^(?:tomorrow|tmrw|tmr)(?: (morning|afternoon|evening))?,?\s*$/i;
 const concreteAction = /^(?:apologize to|ask|book|bring|buy|call|cancel|check|confirm|email|finish|follow up with|grab|message|pack|pay|pick up|ping|print|read|reply to|review|schedule|send|skip|submit|take|try|update|walk|water|write)\s+\S/i;
 const vagueAction = /^(?:try (?:harder|to\b)|take (?:it easy|better care)|(?:finish|fix|check|update|review|do) (?:things|stuff|everything|something)$)/i;
+// Require an object for handbacks: "return the book" is an errand; "return policy" can start an observation.
+const returnErrand = /^(?:return|hand back)\s+(?:(?:it|them)\b|(?:a|an|the|my|your|his|her|our|their|this|that|these|those)\s+\S)/i;
 
 function normalize(text: string): string {
   return text.trim().replace(/[‘’]/g, "'").replace(/[ \t]+/g, " ");
@@ -87,7 +89,7 @@ function findCommitment(text: string) {
       .replace(/[.!;]+$/, "")
       .trim()
       .replace(/ +/g, " ");
-    if (!concreteAction.test(phrase) || vagueAction.test(phrase)) {
+    if ((!concreteAction.test(phrase) && !returnErrand.test(phrase)) || vagueAction.test(phrase)) {
       continue;
     }
 
