@@ -8,6 +8,7 @@ import type { StoredDigest, WorkspaceSession } from "../../src/server/mongodb.ts
 
 const stored: Thought[] = [];
 const sessions: WorkspaceSession[] = [];
+const logins = new Map<string, WorkspaceSession & { expiresAt: Date }>();
 let digestRows: StoredDigest[] = [];
 let afterThoughtSnapshot: (() => Promise<void>) | undefined;
 let beforeDigestReplace: (() => Promise<void>) | undefined;
@@ -26,6 +27,19 @@ const memoryCollections = {
     insertOne(row: WorkspaceSession) { sessions.push({ ...row }); },
     find() { return sessions; },
     findOne(filter: Partial<WorkspaceSession>) { return sessions.find((row) => matches(row, filter)) ?? null; },
+    updateOne(filter: { _id: string }, update: { $set: { accountKeyHash: string } }) {
+      const row = sessions.find(s => s._id === filter._id && !s.accountKeyHash);
+      if (row) Object.assign(row, update.$set);
+      return { modifiedCount: row ? 1 : 0 };
+    },
+  },
+  accountSessions: {
+    insertOne(row: WorkspaceSession & { expiresAt: Date }) { logins.set(row._id, row); },
+    findOne(filter: { _id: string; expiresAt: { $gt: Date } }) {
+      const row = logins.get(filter._id);
+      return row && row.expiresAt > filter.expiresAt.$gt ? row : null;
+    },
+    deleteOne(filter: { _id: string }) { logins.delete(filter._id); },
   },
   thoughts: {
     findOneAndUpdate(filter: Partial<Thought>, update: { $setOnInsert: Partial<Thought> }) {
@@ -100,22 +114,23 @@ mock.module("../../src/server/mongodb.ts", { exports: { collections: async () =>
 
 const { GET: list, POST: save } = await import("../../src/app/api/thoughts/route.ts");
 const { POST: seed } = await import("../../src/app/api/sample-day/route.ts");
+const { POST: account } = await import("../../src/app/api/account/route.ts");
 const { POST: regenerate } = await import("../../src/app/api/digests/route.ts");
 const { PATCH: decide } = await import("../../src/app/api/digests/[day]/actions/[id]/route.ts");
 const { GET: morning, PATCH: followUp } = await import("../../src/app/api/morning/route.ts");
 const { runNightlyDigests } = await import("../../src/server/nightly-digests.ts");
 
 function browser() {
-  let cookie = "";
+  const cookies = new Map<string, string>();
   return async function visit(handler: typeof list, path: string, method = "GET", body?: string | object, expected = handler === save ? 201 : 200) {
     const request = new NextRequest("https://diary.test" + path, {
       method,
-      headers: { cookie, "content-type": "application/json" },
+      headers: { cookie: [...cookies.values()].join("; "), "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(typeof body === "string" ? { text: body } : body),
     });
     const response = await handler(request);
     const issued = response.headers.get("set-cookie");
-    if (issued) cookie = issued.split(";")[0];
+    if (issued) cookies.set(issued.split("=")[0], issued.split(";")[0]);
     assert.equal(response.status, expected);
     return response.json();
   };
@@ -138,6 +153,7 @@ test("retrying an offline save after midnight keeps one thought on its capture d
   assert.equal(stored.length, 1);
 });
 beforeEach(() => {
+  logins.clear();
   stored.length = 0;
   sessions.length = 0;
   digestRows = [];
@@ -153,6 +169,28 @@ async function changeDecision(visit: ReturnType<typeof browser>, id: string, sta
 }
 
 const tomorrow = nextDiaryDay(sampleDay);
+test("account sign-in opens the claimed diary on a second browser and sign-out restores its guest diary", async () => {
+  const first = browser();
+  const second = browser();
+  const key = "mm_" + "f0".repeat(32);
+  const { workspaceId } = await first(list, personalPath);
+  await approveForTomorrow(first, ["I'll return my borrowed book tomorrow."]);
+  const original = await first(list, personalPath);
+  const other = await second(list, personalPath);
+  await second(save, "/api/thoughts", "POST", "My separate guest note");
+  await second(account, "/api/account", "POST", { operation: "create", key, workspaceId }, 409);
+  await first(account, "/api/account", "POST", { operation: "create", key, workspaceId });
+  await second(account, "/api/account", "POST", { operation: "signIn", key: "mm_" + "01".repeat(32) }, 401);
+  await second(account, "/api/account", "POST", { operation: "signIn", key });
+  assert.deepEqual(await second(list, personalPath), { ...original, signedIn: true });
+  await second(account, "/api/account", "POST", { operation: "signOut" });
+  const restored = await second(list, personalPath);
+  assert.equal(restored.workspaceId, other.workspaceId);
+  assert.equal(restored.thoughts[0].text, "My separate guest note");
+  assert.equal((await first(list, personalPath)).signedIn, true);
+  await first(account, "/api/account", "POST", { operation: "signOut" });
+  assert.notEqual((await first(list, personalPath)).workspaceId, workspaceId);
+});
 const morningPath = "/api/morning";
 
 async function approveForTomorrow(visit: ReturnType<typeof browser>, notes: string[]) {

@@ -16,7 +16,7 @@ export const GET = diaryRoute(async (request) => {
 
   const existing = await readSession(request);
   const { session, token } = existing ? { session: existing, token: null } : await createSession();
-  const response = diaryJson(await listDiary(session[mode], day));
+  const response = diaryJson({ ...await listDiary(session[mode], day), signedIn: existing?.signedIn ?? false });
   if (token) setSessionCookie(response, token);
   return response;
 });

@@ -11,6 +11,7 @@ export interface WorkspaceSession {
   _id: string;
   personal: string;
   demo: string;
+  accountKeyHash?: string;
 }
 
 async function connect() {
@@ -23,12 +24,15 @@ async function connect() {
     const thoughts = db.collection<Thought>("thoughts");
     const digests = db.collection<StoredDigest>("digests");
     const sessions = db.collection<WorkspaceSession>("workspace_sessions");
+    const accountSessions = db.collection<WorkspaceSession & { expiresAt: Date }>("account_sessions");
     await Promise.all([
       thoughts.createIndex({ workspaceId: 1, id: 1 }, { unique: true }),
       thoughts.createIndex({ workspaceId: 1, day: 1, capturedAt: 1, id: 1 }),
       digests.createIndex({ workspaceId: 1, day: 1 }, { unique: true }),
+      sessions.createIndex({ accountKeyHash: 1 }, { unique: true, sparse: true }),
+      accountSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     ]);
-    return { thoughts, digests, sessions, client };
+    return { thoughts, digests, sessions, accountSessions, client };
   } catch (error) {
     await client.close();
     throw error;

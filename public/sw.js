@@ -1,4 +1,4 @@
-const CACHE = "mind-mirror-offline-v2";
+const CACHE = "mind-mirror-offline-v3";
 const OFFLINE = "/offline.html";
 const assets = [OFFLINE, "/offline-queue.js", "/offline-page.js"];
 
@@ -7,7 +7,8 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.delete("mind-mirror-offline-v1").then(() => self.clients.claim()));
+  event.waitUntil(Promise.all(["mind-mirror-offline-v1", "mind-mirror-offline-v2"].map(key => caches.delete(key)))
+    .then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", (event) => {

@@ -68,7 +68,7 @@ export function Composer({ draft, setDraft, save, saving, busy, theme, animate }
   return (
     <form onSubmit={save}>
       <label htmlFor="thought" className="heading mb-3 block">What’s on your mind?</label>
-      <p id="diary-privacy" className="mb-3 text-sm text-subtle">Your diary is linked to this browser. Anyone using this browser profile can open it.</p>
+      <p id="diary-privacy" className="mb-3 text-sm text-subtle">Anyone using this browser profile can open the current diary. Sign out of your account on shared devices.</p>
       <div className="rounded-2xl border border-line bg-surface p-3 shadow-xs focus-within:border-pine sm:p-4">
         <div className="relative">
           <textarea id="thought" aria-describedby="diary-privacy" value={draft} onChange={(event) => setDraft(event.target.value)}

@@ -40,7 +40,10 @@ if (workspaceId) {
     }
   });
   window.addEventListener("online", sync);
-  window.addEventListener("storage", render);
+  window.addEventListener("storage", event => {
+    if (event.key === "mind-mirror:account-change") window.location.reload();
+    else render();
+  });
   window.setInterval(sync, 15000);
   void sync();
 } else {
