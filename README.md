@@ -36,7 +36,7 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 ## Current limits
 
-- You can start writing without signing in. A cookie links this browser profile to an anonymous diary, and the server scopes reads and writes to that workspace. Anyone using the same browser profile can open it. Clearing the cookie loses access, and v1 has no account recovery or cross-device sync.
+- Guests can write, try the sample day and reflect without an account. After a personal reflection, choose **Keep this diary across devices** and store the generated private key in a password manager. On another device, choose **Sign in** and enter the key. The account opens the original diary, including saved reflections and decisions. Signing out restores that device's separate guest diary, or starts a fresh guest diary on the original device. A guest who clears the cookie loses access. Anyone with the sign-in key can open the linked diary, and there is no email recovery.
 - Diary days use Asia/Kolkata time. English phrase rules can miss indirect commitments. Approving a suggestion saves your decision without scheduling a reminder.
 - Open your personal diary online once to enable offline capture. **Save thought** stores pending notes in this browser (“Saved on this device”). They survive refresh and sync when the diary is open and connected again. Clearing site data removes pending notes. Reflections and previously synced entries require internet.
 

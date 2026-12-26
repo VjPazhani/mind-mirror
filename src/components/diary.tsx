@@ -6,12 +6,14 @@ import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
 import { request } from "./diary-request.ts";
 import { DayBanner, Wordmark } from "./journal-header.tsx";
 import { MorningDashboard } from "./morning-dashboard.tsx";
+import { DiaryAccount } from "./diary-account.tsx";
 import { Reflection } from "./reflection.tsx";
 import { Composer, SamplePreview, ThoughtFeed } from "./thoughts.tsx";
 import { ThemePicker, useJournalTheme } from "./theme-picker.tsx";
 import { diaryKey, pendingNotes, queueNote, syncNotes } from "../../public/offline-queue.js";
 
 interface DiaryDay {
+  signedIn?: boolean;
   workspaceId: string;
   day: string;
   thoughts: Thought[];
@@ -112,14 +114,18 @@ export function Diary() {
     }
     void refresh();
     window.addEventListener("online", refresh);
-    window.addEventListener("storage", refresh);
+    function storageChanged(event: StorageEvent) {
+      if (event.key === "mind-mirror:account-change") window.location.reload();
+      else if (event.key !== diaryKey) void refresh();
+    }
+    window.addEventListener("storage", storageChanged);
     window.addEventListener("diary-queued", refresh);
     const timer = window.setInterval(refresh, 15000);
     return () => {
       active = false;
       window.clearInterval(timer);
       window.removeEventListener("online", refresh);
-      window.removeEventListener("storage", refresh);
+      window.removeEventListener("storage", storageChanged);
       window.removeEventListener("diary-queued", refresh);
     };
   }, [personalId]);
@@ -274,6 +280,8 @@ export function Diary() {
         )}
       </header>
       <main aria-busy={busy} className="pb-12">
+        {personal && !demo && <DiaryAccount workspaceId={personal.workspaceId} signedIn={!!personal.signedIn}
+          reflected={!!personal.digest} busy={busy || !!draft.trim()} />}
         {visible && (
           <DayBanner day={visible.day} count={visible.thoughts.length}
             suggestions={needsRefresh ? undefined : visible.digest?.actions.length} reflecting={reflecting}
