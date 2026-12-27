@@ -103,7 +103,7 @@ export function Diary() {
               ? { ...current, thoughts: diary.thoughts }
               : diary);
             setQueued(pendingNotes(workspaceId));
-            setSyncNotice("Synced to diary.");
+            setSyncNotice("Synced");
           }
         } finally {
           running = false;
