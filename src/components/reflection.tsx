@@ -24,11 +24,11 @@ function Chevron() {
   );
 }
 
-export function Reflection({ digest, thoughts, busy, onDecision }: {
+export function Reflection({ digest, thoughts, busy = false, onDecision }: {
   digest: DailyDigest;
   thoughts: Thought[];
-  busy: boolean;
-  onDecision: (id: string, status: Decision) => Promise<void>;
+  busy?: boolean;
+  onDecision?: (id: string, status: Decision) => Promise<void>;
 }) {
   const [failure, setFailure] = useState<{ id: string; status: Decision; message: string }>();
   const [expanded, setExpanded] = useState<string | null>();
@@ -39,6 +39,7 @@ export function Reflection({ digest, thoughts, busy, onDecision }: {
   const openId = expanded === undefined ? pending[0]?.id : expanded;
 
   async function save(id: string, status: Decision) {
+    if (!onDecision) return;
     setFailure(undefined);
     try {
       await onDecision(id, status);
@@ -80,7 +81,7 @@ export function Reflection({ digest, thoughts, busy, onDecision }: {
                   </span>
                   <span className="flex-1 wrap-anywhere">
                     {action.text}
-                    {action.status !== "pending" && (
+                    {(!onDecision || action.status !== "pending") && (
                       <span className="mt-1 block text-xs font-medium text-pine capitalize">{action.status}</span>
                     )}
                   </span>
@@ -91,7 +92,7 @@ export function Reflection({ digest, thoughts, busy, onDecision }: {
                 <blockquote className="ml-2 border-l-2 border-pine/50 pl-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap text-subtle">
                   “{byId.get(action.sourceThoughtId)?.text ?? "Original thought unavailable."}”
                 </blockquote>
-                <div className="grid grid-cols-2 gap-2">
+                {onDecision && <div className="grid grid-cols-2 gap-2">
                   {(["approved", "dismissed"] as const).map((choice) => (
                     <button key={choice} type="button" aria-pressed={action.status === choice}
                       disabled={busy || action.status === choice}
@@ -100,7 +101,7 @@ export function Reflection({ digest, thoughts, busy, onDecision }: {
                       {choice === "approved" ? "Approve" : "Dismiss"}
                     </button>
                   ))}
-                </div>
+                </div>}
                 {failure?.id === action.id && (
                   <div className="space-y-2">
                     <p role="alert" className="notice">{failure.message}</p>

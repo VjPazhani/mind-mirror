@@ -92,10 +92,10 @@ export function Composer({ draft, setDraft, save, saving, busy, theme, animate }
   );
 }
 
-export function ThoughtFeed({ thoughts, demo }: { thoughts: Thought[]; demo: boolean }) {
+export function ThoughtFeed({ thoughts, title }: { thoughts: Thought[]; title: string }) {
   return (
     <section aria-labelledby="diary-heading">
-      <h3 id="diary-heading" className="heading">{demo ? "Sample day" : "Today’s thoughts"}</h3>
+      <h3 id="diary-heading" className="heading">{title}</h3>
       <ol className="mt-2 divide-y divide-line">
         {thoughts.map(({ id, text, capturedAt }) => (
           <li key={id} className="py-3 sm:grid sm:grid-cols-[5rem_1fr] sm:gap-2 sm:py-4">

@@ -6,6 +6,7 @@ import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
 import { request } from "./diary-request.ts";
 import { DayBanner, Wordmark } from "./journal-header.tsx";
 import { MorningDashboard } from "./morning-dashboard.tsx";
+import { PastDays } from "./past-days.tsx";
 import { DiaryAccount } from "./diary-account.tsx";
 import { Reflection } from "./reflection.tsx";
 import { Composer, SamplePreview, ThoughtFeed } from "./thoughts.tsx";
@@ -37,6 +38,7 @@ export function Diary() {
   const [personal, setPersonal] = useState<DiaryDay>();
   const [demo, setDemo] = useState<DiaryDay>();
   const [draft, setDraft] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [view, setView] = useState<"Thoughts" | "Reflection">("Thoughts");
   const [pending, setPending] = useState<Operation>();
   const [error, setError] = useState("");
@@ -262,11 +264,17 @@ export function Diary() {
           <Wordmark />
           <div className="ml-auto hidden items-center gap-4 pr-4 lg:flex">
             {demo && <span className="rounded-full bg-sage px-3 py-1 text-sm font-medium text-pine">Sample day</span>}
-            {workspaceSwitch}
+            {!historyOpen && workspaceSwitch}
           </div>
+          {personal && !demo && (
+            <button type="button" className="control" disabled={busy} aria-pressed={historyOpen}
+              onClick={() => setHistoryOpen(!historyOpen)}>
+              {historyOpen ? "Back to today" : "Past days"}
+            </button>
+          )}
           <ThemePicker appearance={appearance} />
         </div>
-        {visible && (
+        {visible && !historyOpen && (
           <nav aria-label="Diary views" className="wrap flex flex-wrap items-center gap-x-3 sm:gap-x-6 lg:hidden">
             {(["Thoughts", "Reflection"] as const).map((name) => (
               <button key={name} type="button" aria-pressed={view === name} disabled={busy}
@@ -280,6 +288,7 @@ export function Diary() {
         )}
       </header>
       <main aria-busy={busy} className="pb-12">
+        {historyOpen && personal ? <PastDays key={personal.workspaceId} today={personal.day} /> : <>
         {personal && !demo && <DiaryAccount workspaceId={personal.workspaceId} signedIn={!!personal.signedIn}
           reflected={!!personal.digest} busy={busy || !!draft.trim()} />}
         {visible && (
@@ -313,7 +322,7 @@ export function Diary() {
               {hasNotes && (
                 <div className={demo ? "space-y-5" : "mt-5 space-y-5"}>
                   <div className="lg:hidden">{reflectButton}</div>
-                  <ThoughtFeed thoughts={visible.thoughts} demo={!!demo} />
+                  <ThoughtFeed thoughts={visible.thoughts} title={demo ? "Sample day" : "Today’s thoughts"} />
                 </div>
               )}
             </div>
@@ -350,6 +359,7 @@ export function Diary() {
             </div>
           </div>
         )}
+        </>}
       </main>
     </div>
   );
