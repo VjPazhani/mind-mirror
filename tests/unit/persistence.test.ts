@@ -84,9 +84,19 @@ const memoryCollections = {
       const result = structuredClone(found);
       if (options?.projection.version === 0) delete result.version;
       if (options?.projection.previousDecisions === 0) delete result.previousDecisions;
+      if (options?.projection.momentCorrections === 0) delete result.momentCorrections;
       return result;
     },
     insertOne(row: StoredDigest) { digestRows.push(structuredClone(row)); },
+    updateOne(filter: Partial<StoredDigest>, update: {
+      $set: Pick<StoredDigest, "moments" | "momentCorrections">;
+      $inc: { version: number };
+    }) {
+      const found = digestRows.find(row => matches(row, filter));
+      if (!found) return { matchedCount: 0 };
+      Object.assign(found, structuredClone(update.$set), { version: (found.version ?? 0) + update.$inc.version });
+      return { matchedCount: 1 };
+    },
     async replaceOne(filter: Partial<StoredDigest>, row: StoredDigest) {
       const overlap = beforeDigestReplace;
       beforeDigestReplace = undefined;
@@ -117,6 +127,7 @@ const { POST: seed } = await import("../../src/app/api/sample-day/route.ts");
 const { POST: account } = await import("../../src/app/api/account/route.ts");
 const { POST: regenerate } = await import("../../src/app/api/digests/route.ts");
 const { PATCH: decide } = await import("../../src/app/api/digests/[day]/actions/[id]/route.ts");
+const { PATCH: correct } = await import("../../src/app/api/digests/[day]/moments/[id]/route.ts");
 const { GET: morning, PATCH: followUp } = await import("../../src/app/api/morning/route.ts");
 const { runNightlyDigests } = await import("../../src/server/nightly-digests.ts");
 
@@ -317,6 +328,26 @@ test("nightly digest targets the previous Kolkata day and preserves decisions on
     { ...initial.actions[0], status: "approved" },
     { ...initial.actions[1], status: "dismissed" },
   ]);
+});
+
+test("a category correction survives overlapping regeneration and stays in the original workspace", async () => {
+  const a = browser();
+  const b = browser();
+  await a(list, personalPath);
+  await b(list, personalPath);
+  const note = await a(save, "/api/thoughts", "POST", "The sky looked different on the walk home.");
+  await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  const path = `/api/digests/${sampleDay}/moments/${note.id}`;
+  const handler: typeof list = request => correct(request, { params: Promise.resolve({ day: sampleDay, id: note.id }) });
+  await b(handler, path, "PATCH", { category: "Wholesome Moment" }, 404);
+  beforeDigestReplace = async () => {
+    assert.deepEqual(await a(handler, path, "PATCH", { category: "Wholesome Moment" }),
+      { "Wholesome Moment": [note.id] });
+  };
+  const regenerated = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.deepEqual(regenerated.moments, { "Wholesome Moment": [note.id] });
+  assert.deepEqual((await a(list, personalPath)).digest, regenerated);
+  assert.equal((await b(list, personalPath)).digest, null);
 });
 
 test("approved and dismissed actions survive regeneration and diary reload", async () => {

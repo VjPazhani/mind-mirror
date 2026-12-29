@@ -24,15 +24,18 @@ function Chevron() {
   );
 }
 
-export function Reflection({ digest, thoughts, busy = false, onDecision }: {
+export function Reflection({ digest, thoughts, busy = false, onDecision, onCategory }: {
   digest: DailyDigest;
   thoughts: Thought[];
   busy?: boolean;
   onDecision?: (id: string, status: Decision) => Promise<void>;
+  onCategory?: (id: string, category: Category) => Promise<void>;
 }) {
   const [failure, setFailure] = useState<{ id: string; status: Decision; message: string }>();
   const [expanded, setExpanded] = useState<string | null>();
   const headings = useRef(new Map<string, HTMLButtonElement>());
+  const momentsHeading = useRef<HTMLHeadingElement>(null);
+  const [categoryFeedback, setCategoryFeedback] = useState<{ message: string; error: boolean }>();
   const byId = new Map(thoughts.map((thought) => [thought.id, thought]));
   const actions = digest.actions.slice(0, 3);
   const pending = actions.filter((action) => action.status === "pending");
@@ -114,7 +117,9 @@ export function Reflection({ digest, thoughts, busy = false, onDecision }: {
           );
         })}
       </div>
-      <h3 className="heading mt-5 mb-3">Moments from your day</h3>
+      <h3 ref={momentsHeading} tabIndex={-1} className="heading mt-5 mb-3">Moments from your day</h3>
+      {categoryFeedback && <p className="notice mb-3"
+        role={categoryFeedback.error ? "alert" : "status"}>{categoryFeedback.message}</p>}
       {Object.keys(digest.moments).length === 0 && <p>No thoughts to reflect on for this day.</p>}
       <div className="space-y-2">
         {groups.map(({ title, categories, color }) => {
@@ -134,8 +139,34 @@ export function Reflection({ digest, thoughts, busy = false, onDecision }: {
                     <h4 className="mb-1.5 text-xs font-semibold text-pine">{category}</h4>
                     <ul className="space-y-2 text-[15px]">
                       {digest.moments[category]?.map((id) => (
-                        <li key={id} className="wrap-anywhere whitespace-pre-wrap">
-                          {byId.get(id)?.text ?? "Original thought unavailable."}
+                        <li key={id}>
+                          <p className="wrap-anywhere whitespace-pre-wrap">{byId.get(id)?.text ?? "Original thought unavailable."}</p>
+                          {onCategory && <details className="mt-1">
+                            <summary className="flex min-h-11 items-center text-sm font-semibold text-pine">Change category</summary>
+                            <form className="flex flex-wrap items-end gap-2 pb-2" onSubmit={async event => {
+                              event.preventDefault();
+                              const value = new FormData(event.currentTarget).get("category");
+                              const selected = thoughtCategories.find(entry => entry === value);
+                              if (!selected || selected === category || busy) return;
+                              setCategoryFeedback(undefined);
+                              try {
+                                await onCategory(id, selected);
+                                setCategoryFeedback({ message: `Moved to ${selected}.`, error: false });
+                                momentsHeading.current?.focus();
+                              } catch {
+                                setCategoryFeedback({ message: "Couldn’t save the category. Try again.", error: true });
+                              }
+                            }}>
+                              <label className="block text-sm">
+                                Category
+                                <select name="category" className="control block max-w-full bg-surface"
+                                  defaultValue={category} disabled={busy}>
+                                  {thoughtCategories.map(entry => <option key={entry}>{entry}</option>)}
+                                </select>
+                              </label>
+                              <button type="submit" className="control" disabled={busy}>Save category</button>
+                            </form>
+                          </details>}
                         </li>
                       ))}
                     </ul>
