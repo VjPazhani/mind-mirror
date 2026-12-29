@@ -14,6 +14,8 @@ Write a note in your own words and tap **Save thought**. At the end of the day, 
 
 **Today’s actions** shows your approved suggestions starting the next day in Asia/Kolkata. Open **Original thought** for context. **Done** retires the task, and **Postpone** brings it back tomorrow. Unfinished tasks stay on the list until you finish them. The dashboard belongs to your personal diary and needs a connection.
 
+**Past days** lets you choose an earlier date and read that day’s saved thoughts and reflection. Expand a suggestion to see its original note and saved approval or dismissal. Past-day browsing is read-only. Return to today to continue writing.
+
 ## Appearance
 
 Open the theme menu beside **Mind Mirror**. **Automatic** follows the device clock, switching to Morning at 5 AM, Evening at 4 PM and Night at 7 PM. Choose any scene, including Winter, to keep it all day. Theme and animation preferences stay in this browser.
@@ -27,6 +29,13 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 3. Expand a suggestion to see its source. Tap **Approve** on one and **Dismiss** on another. Tap **Refresh reflection** to see both decisions preserved.
 4. Open **What felt heavy** to find the complaint about three meetings and **Good moments** to find the cricket shot.
 5. Tap **My diary** on mobile or **Return to my diary** on desktop to go back to your own notes.
+
+## Revisit a past day
+
+1. Open **Past days** from your personal diary.
+2. Choose a date before today to read its saved thoughts and reflection.
+3. Expand an action to see its source quote and whether you approved or dismissed it.
+4. Tap **Back to today** to resume your diary.
 
 | Sample thought | Suggested action for tomorrow |
 | --- | --- |
