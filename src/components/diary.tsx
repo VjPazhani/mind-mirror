@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { diaryDay } from "../domain/dates.ts";
-import type { DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
+import type { Category, DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
 import { request } from "./diary-request.ts";
 import { DayBanner, Wordmark } from "./journal-header.tsx";
 import { MorningDashboard } from "./morning-dashboard.tsx";
@@ -31,7 +31,7 @@ function loadPersonalDiary() {
   return pendingDiary;
 }
 
-type Operation = "open" | "sample" | "return" | "save" | "reflect" | "decide";
+type Operation = "open" | "sample" | "return" | "save" | "reflect" | "decide" | "categorize";
 
 export function Diary() {
   const appearance = useJournalTheme();
@@ -218,6 +218,26 @@ export function Diary() {
     }
   }
 
+  async function categorize(id: string, category: Category) {
+    if (!visible?.digest) return;
+    setPending("categorize");
+    try {
+      const moments = await request<DailyDigest["moments"]>(
+        `/api/digests/${visible.day}/moments/${encodeURIComponent(id)}?workspace=${workspace}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ category }),
+        },
+      );
+      setDiary(current => current?.digest && current.day === visible.day
+        ? { ...current, digest: { ...current.digest, moments } }
+        : current);
+    } finally {
+      setPending(undefined);
+    }
+  }
+
   const reflectButton = (
     <button type="button" className="control primary w-full" onClick={reflect} disabled={busy}>
       {pending === "reflect" ? "Reflecting…" : demo ? "Reflect on sample day" : "Reflect on today"}
@@ -343,7 +363,7 @@ export function Diary() {
                       </div>
                     )}
                     <Reflection key={visible.digest.id + visible.digest.generatedAt} digest={visible.digest}
-                      thoughts={visible.thoughts} busy={busy} onDecision={decide} />
+                      thoughts={visible.thoughts} busy={busy} onDecision={decide} onCategory={categorize} />
                     {!needsRefresh && refreshButton}
                   </div>
                 ) : (

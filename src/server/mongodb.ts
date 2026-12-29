@@ -5,6 +5,7 @@ import type { SavedDecision } from "../domain/morning.ts";
 export interface StoredDigest extends DailyDigest {
   version?: number;
   previousDecisions?: SavedDecision[];
+  momentCorrections?: { id: string; category: Thought["category"] }[];
 }
 
 export interface WorkspaceSession {

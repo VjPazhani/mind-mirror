@@ -1,5 +1,16 @@
 import { extractImplicitAction } from "./classification.ts";
-import type { DailyDigest, ImplicitAction, Thought } from "./models.ts";
+import type { Category, DailyDigest, ImplicitAction, Thought } from "./models.ts";
+
+export function moveMoment(moments: DailyDigest["moments"], id: string, category: Category) {
+  if (moments[category]?.includes(id)) return moments;
+  const moved: DailyDigest["moments"] = {};
+  for (const [key, ids] of Object.entries(moments)) {
+    const remaining = ids.filter(entry => entry !== id);
+    if (remaining.length) moved[key as Category] = remaining;
+  }
+  moved[category] = [...moved[category] ?? [], id];
+  return moved;
+}
 
 type DigestInput = Pick<DailyDigest, "workspaceId" | "day" | "generatedAt">;
 

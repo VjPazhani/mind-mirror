@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createThought } from "../../src/domain/classification.ts";
 import { nextDiaryDay } from "../../src/domain/dates.ts";
-import { generateDailyDigest } from "../../src/domain/digest.ts";
+import { generateDailyDigest, moveMoment } from "../../src/domain/digest.ts";
+
+test("moves a moment once, keeps other thoughts, and drops empty groups", () => {
+  const original = { Knowledge: ["kind"], "Wholesome Moment": ["win"], Work: ["task"] };
+  const corrected = moveMoment(original, "kind", "Wholesome Moment");
+  assert.deepEqual(corrected, { "Wholesome Moment": ["win", "kind"], Work: ["task"] });
+  assert.deepEqual(original.Knowledge, ["kind"]);
+  assert.deepEqual(moveMoment(corrected, "kind", "Wholesome Moment"), corrected);
+});
 
 const input = { workspaceId: "diary", day: "2026-12-03", generatedAt: "2026-12-03T18:45:00Z" };
 

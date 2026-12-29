@@ -1,6 +1,6 @@
 import { MongoServerError } from "mongodb";
-import { generateDailyDigest } from "../domain/digest.ts";
-import type { ImplicitAction } from "../domain/models.ts";
+import { generateDailyDigest, moveMoment } from "../domain/digest.ts";
+import type { Category, ImplicitAction } from "../domain/models.ts";
 import { collections } from "./mongodb.ts";
 
 export type Decision = Exclude<ImplicitAction["status"], "pending">;
@@ -24,6 +24,9 @@ export async function regenerateDigest(workspaceId: string, day: string) {
       }
     }
 
+    for (const { id, category } of current.momentCorrections ?? []) {
+      if (entries.some(entry => entry.id === id)) generated.moments = moveMoment(generated.moments, id, category);
+    }
     const decisions = new Map(current.previousDecisions?.map(action => [action.id, action]));
     for (const action of current.actions) {
       if (action.status !== "pending") decisions.set(action.id, action);
@@ -42,11 +45,29 @@ export async function regenerateDigest(workspaceId: string, day: string) {
         ...generated,
         version: (current.version ?? 0) + 1,
         previousDecisions: Array.from(decisions.values()),
+        momentCorrections: current.momentCorrections ?? [],
       },
     );
     if (result.matchedCount) return generated;
   }
   throw new Error("Digest changed repeatedly during regeneration.");
+}
+
+export async function correctMoment(workspaceId: string, day: string, id: string, category: Category) {
+  const { digests } = await collections();
+  const filter = { workspaceId, day };
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const current = await digests.findOne(filter);
+    if (!current || !Object.values(current.moments).some(ids => ids.includes(id))) return null;
+    const moments = moveMoment(current.moments, id, category);
+    const momentCorrections = [...(current.momentCorrections ?? []).filter(entry => entry.id !== id), { id, category }];
+    const result = await digests.updateOne(
+      { ...filter, version: current.version ?? { $exists: false } },
+      { $set: { moments, momentCorrections }, $inc: { version: 1 } },
+    );
+    if (result.matchedCount) return moments;
+  }
+  throw new Error("Digest changed repeatedly during category correction.");
 }
 
 export async function saveDecision(workspaceId: string, day: string, id: string, status: Decision) {
