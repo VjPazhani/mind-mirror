@@ -13,6 +13,16 @@
 | Ship | Deployed production and a separate PR preview on Vercel. After Atlas rejected the first preview login, repeated the test with corrected credentials and permissions. A fresh API read restored the ten sample thoughts and both action decisions. | [Deployment PR](https://github.com/VjPazhani/mind-mirror/pull/17) · [Verified preview](https://mind-mirror-4fn0v81v5-vjpazhani.vercel.app/) |
 | Automate | Configured the nightly digest workflow and PR checks. A manual workflow run processed one seeded personal diary. A fresh Atlas connection found one digest with six moments and three actions. A separate successful [scheduled run](https://github.com/VjPazhani/mind-mirror/actions/runs/50940701611) confirms that GitHub also started the job automatically. | [Nightly run](https://github.com/VjPazhani/mind-mirror/actions/runs/50635212747/job/156249194446) · [PR checks](https://github.com/VjPazhani/mind-mirror/actions/runs/50865010662) |
 
+## Model and reasoning effort
+
+| Task | Setting recorded in the project | Why it fit and what shipped |
+| --- | --- | --- |
+| Implement the planned persistence layer | GPT-6.2 Sol (Medium), attributed in the earlier execution audit | The plan already defined the cookie and database boundaries. The implementation added isolated personal and demo workspaces and repeatable sample loading. [Implementation](https://github.com/VjPazhani/mind-mirror/commit/7186309d) · [Attribution audit](https://github.com/VjPazhani/mind-mirror/pull/8) |
+| Debug the stale reflection race | GPT-6.2 Astra (High), attributed in the earlier execution audit | The fix had to account for two tabs saving overlapping thought snapshots. A regression failed before the fix, and all 55 tests passed afterward. [Fix](https://github.com/VjPazhani/mind-mirror/commit/db62a54b9840a3c0ccd05415cf794168aadec78a) · [CI](https://github.com/VjPazhani/mind-mirror/actions/runs/47857788754) |
+| Document the Atlas integration | GPT-5.6 Luna (Light), as recorded in the documentation entry below | The integration results were already available. The documentation recorded authentication, ping and diary reads. The original execution settings were unavailable for independent re-verification in this audit. [Documentation PR](https://github.com/VjPazhani/mind-mirror/pull/11) |
+
+The scaffolding request listed GPT-6.2 Sol (Medium) for the evidence row. The scaffold commit verifies the delivered work, including the starter app, domain types and PR CI. Its execution settings could not be independently re-verified in this audit. [Scaffold commit](https://github.com/VjPazhani/mind-mirror/commit/1efa3b4c)
+
 ## Detailed execution log
 
 | Stage | Date | Goal | Codex Capability | Model & Effort | Why This Effort Level | PR / Commit Link |
