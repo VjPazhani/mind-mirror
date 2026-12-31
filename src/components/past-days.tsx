@@ -36,7 +36,9 @@ function SavedEntries({ day }: { day: string }) {
   if (!entries.thoughts.length && !entries.digest) return <p role="status">No entries for this day.</p>;
 
   return <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-12">
-    <ThoughtFeed thoughts={entries.thoughts} title="Saved thoughts" />
+    <ThoughtFeed thoughts={entries.thoughts} title="Saved thoughts" onDelete={async id => {
+      setEntries(await request<SavedDay>("/api/thoughts/" + encodeURIComponent(id), { method: "DELETE" }));
+    }} />
     <section className="min-w-0 border-t border-line pt-4 lg:border-0 lg:pt-0" aria-label="Saved reflection">
       <h2 className="heading mb-3">Saved reflection</h2>
       {entries.digest

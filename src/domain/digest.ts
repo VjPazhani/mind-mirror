@@ -3,12 +3,17 @@ import type { Category, DailyDigest, ImplicitAction, Thought } from "./models.ts
 
 export function moveMoment(moments: DailyDigest["moments"], id: string, category: Category) {
   if (moments[category]?.includes(id)) return moments;
+  const moved = removeMoment(moments, id);
+  moved[category] = [...moved[category] ?? [], id];
+  return moved;
+}
+
+export function removeMoment(moments: DailyDigest["moments"], id: string) {
   const moved: DailyDigest["moments"] = {};
   for (const [key, ids] of Object.entries(moments)) {
     const remaining = ids.filter(entry => entry !== id);
     if (remaining.length) moved[key as Category] = remaining;
   }
-  moved[category] = [...moved[category] ?? [], id];
   return moved;
 }
 

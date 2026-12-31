@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { NextRequest } from "next/server.js";
+import { MongoServerError } from "mongodb";
 import { nextDiaryDay } from "../../src/domain/dates.ts";
 import type { Thought } from "../../src/domain/models.ts";
 import { sampleDay, sampleThoughts } from "../../src/fixtures/sample-day.ts";
-import type { StoredDigest, WorkspaceSession } from "../../src/server/mongodb.ts";
+import type { StoredDigest, StoredThought, WorkspaceSession } from "../../src/server/mongodb.ts";
 
-const stored: Thought[] = [];
+const stored: StoredThought[] = [];
 const sessions: WorkspaceSession[] = [];
 const logins = new Map<string, WorkspaceSession & { expiresAt: Date }>();
 let digestRows: StoredDigest[] = [];
@@ -14,7 +15,12 @@ let afterThoughtSnapshot: (() => Promise<void>) | undefined;
 let beforeDigestReplace: (() => Promise<void>) | undefined;
 
 function matches<T extends object>(row: T, filter: Partial<T>) {
-  return (Object.keys(filter) as (keyof T)[]).every((key) => row[key] === filter[key]);
+  return (Object.keys(filter) as (keyof T)[]).every((key) => {
+    const value = filter[key];
+    if (value && typeof value === "object" && "$ne" in value) return row[key] !== value.$ne;
+    if (value && typeof value === "object" && "$exists" in value) return (key in row) === value.$exists;
+    return row[key] === value;
+  });
 }
 
 type SeedWrite = {
@@ -42,22 +48,26 @@ const memoryCollections = {
     deleteOne(filter: { _id: string }) { logins.delete(filter._id); },
   },
   thoughts: {
-    findOneAndUpdate(filter: Partial<Thought>, update: { $setOnInsert: Partial<Thought> }) {
+    findOneAndUpdate(filter: Partial<StoredThought>, update: { $setOnInsert?: Partial<Thought>; $set?: Partial<StoredThought> }) {
       const existing = stored.find(row => matches(row, filter));
-      if (existing) return existing;
+      if (existing) {
+        if (update.$set) Object.assign(existing, update.$set);
+        return { ...existing };
+      }
+      if (!update.$setOnInsert) return null;
       const row = { ...filter, ...update.$setOnInsert } as Thought;
       stored.push(row);
       return row;
     },
     insertOne(row: Thought) { stored.push({ ...row }); },
     findOne(filter: Partial<Thought>) { return stored.find((row) => matches(row, filter)) ?? null; },
-    find(filter: Partial<Thought> | { workspaceId: string; id: { $in: string[] } }) {
+    find(filter: Partial<StoredThought> | { workspaceId: string; id: { $in: string[] }; deleted?: { $ne: boolean } }) {
       const ids = filter.id;
       if (typeof ids === "object") {
-        return { toArray: () => stored.filter(row => row.workspaceId === filter.workspaceId && ids.$in.includes(row.id)) };
+        return { toArray: () => stored.filter(row => row.workspaceId === filter.workspaceId && ids.$in.includes(row.id) && !row.deleted) };
       }
       return { sort: () => ({ toArray: async () => {
-        const snapshot = stored.filter((row) => matches(row, filter as Partial<Thought>));
+        const snapshot = stored.filter((row) => matches(row, filter as Partial<StoredThought>)).map(row => ({ ...row }));
         const overlap = afterThoughtSnapshot;
         afterThoughtSnapshot = undefined;
         await overlap?.();
@@ -87,7 +97,12 @@ const memoryCollections = {
       if (options?.projection.momentCorrections === 0) delete result.momentCorrections;
       return result;
     },
-    insertOne(row: StoredDigest) { digestRows.push(structuredClone(row)); },
+    insertOne(row: StoredDigest) {
+      if (digestRows.some(entry => entry.workspaceId === row.workspaceId && entry.day === row.day)) {
+        throw new MongoServerError({ code: 11000, message: "Duplicate digest" });
+      }
+      digestRows.push(structuredClone(row));
+    },
     updateOne(filter: Partial<StoredDigest>, update: {
       $set: Pick<StoredDigest, "moments" | "momentCorrections">;
       $inc: { version: number };
@@ -120,9 +135,12 @@ const memoryCollections = {
     },
   },
 };
-mock.module("../../src/server/mongodb.ts", { exports: { collections: async () => memoryCollections } });
+mock.module("../../src/server/mongodb.ts", {
+  exports: { collections: async () => memoryCollections, liveThought: { deleted: { $ne: true } } },
+});
 
 const { GET: list, POST: save } = await import("../../src/app/api/thoughts/route.ts");
+const { DELETE: remove } = await import("../../src/app/api/thoughts/[id]/route.ts");
 const { POST: seed } = await import("../../src/app/api/sample-day/route.ts");
 const { POST: account } = await import("../../src/app/api/account/route.ts");
 const { POST: regenerate } = await import("../../src/app/api/digests/route.ts");
@@ -148,6 +166,51 @@ function browser() {
 }
 
 const personalPath = "/api/thoughts?day=" + sampleDay;
+
+function deleteRoute(id: string): typeof list {
+  return request => remove(request, { params: Promise.resolve({ id }) });
+}
+
+test("deletion scrubs the thought and approved action, stays scoped, and survives an offline retry", async () => {
+  const a = browser();
+  const b = browser();
+  const { workspaceId } = await a(list, personalPath);
+  await b(list, personalPath);
+  const payload = { workspaceId, id: "3029946c-31df-4029-88b7-8d9d18751614",
+    text: "I'll call Mo tomorrow.", capturedAt: sampleDay + "T08:00:00.000Z" };
+  await a(save, "/api/thoughts", "POST", payload);
+  const keep = await a(save, "/api/thoughts", "POST", "I'll pay the bill tomorrow.");
+  const digest = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  const action = digest.actions.find((entry: { sourceThoughtId: string }) => entry.sourceThoughtId === payload.id);
+  await changeDecision(a, action.id, "approved");
+  digestRows[0].previousDecisions = [{ id: action.id, status: "approved" }];
+  const path = "/api/thoughts/" + payload.id;
+  await b(deleteRoute(payload.id), path, "DELETE", undefined, 404);
+  const removed = await a(deleteRoute(payload.id), path, "DELETE");
+  assert.deepEqual(removed.thoughts.map((entry: Thought) => entry.id), [keep.id]);
+  assert.deepEqual(removed.digest.actions.map((entry: { sourceThoughtId: string }) => entry.sourceThoughtId), [keep.id]);
+  assert.equal(Object.values(removed.digest.moments).flat().includes(payload.id), false);
+  assert.deepEqual(digestRows[0].previousDecisions, []);
+  const retry = await a(save, "/api/thoughts", "POST", payload);
+  assert.equal(retry.deleted, true);
+  assert.equal(retry.text, "");
+  await a(deleteRoute(payload.id), path, "DELETE");
+  await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.deepEqual((await a(list, personalPath)).thoughts.map((entry: Thought) => entry.id), [keep.id]);
+});
+
+test("deletion invalidates an overlapping first reflection", async () => {
+  const a = browser();
+  await a(list, personalPath);
+  const note = await a(save, "/api/thoughts", "POST", "I'll call Mo tomorrow.");
+  afterThoughtSnapshot = async () => {
+    const result = await a(deleteRoute(note.id), "/api/thoughts/" + note.id, "DELETE");
+    assert.equal(result.digest, null);
+  };
+  const result = await a(regenerate, "/api/digests", "POST", { day: sampleDay });
+  assert.deepEqual(result.moments, {});
+  assert.deepEqual(result.actions, []);
+});
 test("retrying an offline save after midnight keeps one thought on its capture day in its original diary", async () => {
   const a = browser();
   const b = browser();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { diaryDay } from "../domain/dates.ts";
 import type { Category, DailyDigest, ImplicitAction, Thought } from "../domain/models.ts";
 import { request } from "./diary-request.ts";
@@ -31,7 +31,7 @@ function loadPersonalDiary() {
   return pendingDiary;
 }
 
-type Operation = "open" | "sample" | "return" | "save" | "reflect" | "decide" | "categorize";
+type Operation = "open" | "sample" | "return" | "save" | "reflect" | "decide" | "categorize" | "delete";
 
 export function Diary() {
   const appearance = useJournalTheme();
@@ -44,6 +44,7 @@ export function Diary() {
   const [error, setError] = useState("");
   const [queued, setQueued] = useState<{ id: string; text: string }[]>([]);
   const [syncNotice, setSyncNotice] = useState("");
+  const removed = useRef(new Set<string>());
   const personalId = personal?.workspaceId;
   const personalDay = personal?.day;
   const busy = !!pending || (!personal && !error);
@@ -101,8 +102,9 @@ export function Diary() {
           await syncNotes(workspaceId);
           const diary = await loadPersonalDiary();
           if (active) {
+            const thoughts = diary.thoughts.filter(thought => !removed.current.has(thought.id));
             setPersonal(current => current?.workspaceId === diary.workspaceId && current.day === diary.day
-              ? { ...current, thoughts: diary.thoughts }
+              ? { ...current, thoughts }
               : diary);
             setQueued(pendingNotes(workspaceId));
             setSyncNotice("Synced");
@@ -238,6 +240,19 @@ export function Diary() {
     }
   }
 
+  async function removeThought(id: string) {
+    setPending("delete");
+    try {
+      const result = await request<DiaryDay>("/api/thoughts/" + encodeURIComponent(id), { method: "DELETE" });
+      removed.current.add(id);
+      setPersonal(current => current?.day === result.day && current.workspaceId === result.workspaceId
+        ? { ...current, thoughts: result.thoughts, digest: result.digest }
+        : current);
+    } finally {
+      setPending(undefined);
+    }
+  }
+
   const reflectButton = (
     <button type="button" className="control primary w-full" onClick={reflect} disabled={busy}>
       {pending === "reflect" ? "Reflecting…" : demo ? "Reflect on sample day" : "Reflect on today"}
@@ -342,7 +357,8 @@ export function Diary() {
               {hasNotes && (
                 <div className={demo ? "space-y-5" : "mt-5 space-y-5"}>
                   <div className="lg:hidden">{reflectButton}</div>
-                  <ThoughtFeed thoughts={visible.thoughts} title={demo ? "Sample day" : "Today’s thoughts"} />
+                  <ThoughtFeed thoughts={visible.thoughts} title={demo ? "Sample day" : "Today’s thoughts"}
+                    busy={busy} onDelete={demo ? undefined : removeThought} />
                 </div>
               )}
             </div>

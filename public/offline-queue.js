@@ -28,7 +28,7 @@ export async function syncNotes(workspaceId) {
       const thought = await response.json();
       if (thought?.id !== note.id || thought.workspaceId !== workspaceId) throw new Error("Unexpected save response.");
       localStorage.removeItem(prefix + workspaceId + ":" + note.id);
-      saved.push(thought);
+      if (!thought.deleted) saved.push(thought);
     }
     return saved;
   }

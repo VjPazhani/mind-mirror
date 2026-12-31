@@ -92,17 +92,59 @@ export function Composer({ draft, setDraft, save, saving, busy, theme, animate }
   );
 }
 
-export function ThoughtFeed({ thoughts, title }: { thoughts: Thought[]; title: string }) {
+export function ThoughtFeed({ thoughts, title, busy, onDelete }: {
+  thoughts: Thought[];
+  title: string;
+  busy?: boolean;
+  onDelete?: (id: string) => Promise<void>;
+}) {
+  const [confirm, setConfirm] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  async function remove(id: string) {
+    if (!onDelete) return;
+    setDeleting(true);
+    setFeedback("");
+    try {
+      await onDelete(id);
+      setConfirm(undefined);
+      heading.current?.focus();
+    } catch {
+      setFeedback("Couldn’t finish deleting. Check your connection and try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <section aria-labelledby="diary-heading">
-      <h3 id="diary-heading" className="heading">{title}</h3>
+      <h3 ref={heading} tabIndex={-1} id="diary-heading" className="heading">{title}</h3>
       <ol className="mt-2 divide-y divide-line">
         {thoughts.map(({ id, text, capturedAt }) => (
           <li key={id} className="py-3 sm:grid sm:grid-cols-[5rem_1fr] sm:gap-2 sm:py-4">
             <time dateTime={capturedAt} className="mb-1 block text-xs font-medium text-subtle tabular-nums sm:pt-1">
               {captureTime.format(new Date(capturedAt))}
             </time>
-            <p className="leading-6 wrap-anywhere whitespace-pre-wrap">{text}</p>
+            <div className="min-w-0">
+              <p className="leading-6 wrap-anywhere whitespace-pre-wrap">{text}</p>
+              {onDelete && (confirm === id ? (
+                <div className="mt-2 space-y-2">
+                  <p className="text-sm text-subtle">Remove this thought from your diary, reflection and actions?</p>
+                  {feedback && <p role="alert" className="notice">{feedback}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="control" disabled={busy || deleting} onClick={() => void remove(id)}>
+                      {deleting ? "Deleting…" : "Confirm delete"}
+                    </button>
+                    <button type="button" className="control" disabled={deleting} onClick={() => setConfirm(undefined)}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" className="min-h-11 text-sm font-semibold text-pine hover:underline"
+                  disabled={busy || deleting} onClick={() => { setFeedback(""); setConfirm(id); }}>Delete thought</button>
+              ))}
+            </div>
           </li>
         ))}
       </ol>

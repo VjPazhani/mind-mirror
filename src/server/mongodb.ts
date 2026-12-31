@@ -6,7 +6,11 @@ export interface StoredDigest extends DailyDigest {
   version?: number;
   previousDecisions?: SavedDecision[];
   momentCorrections?: { id: string; category: Thought["category"] }[];
+  deletionFence?: true;
 }
+
+export type StoredThought = Thought & { deleted?: true };
+export const liveThought = { deleted: { $ne: true } } as const;
 
 export interface WorkspaceSession {
   _id: string;
@@ -22,7 +26,7 @@ async function connect() {
   const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
   try {
     const db = client.db(process.env.MONGODB_DB || "mind_mirror");
-    const thoughts = db.collection<Thought>("thoughts");
+    const thoughts = db.collection<StoredThought>("thoughts");
     const digests = db.collection<StoredDigest>("digests");
     const sessions = db.collection<WorkspaceSession>("workspace_sessions");
     const accountSessions = db.collection<WorkspaceSession & { expiresAt: Date }>("account_sessions");
