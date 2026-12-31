@@ -12,6 +12,8 @@ Write a note in your own words and tap **Save thought**. At the end of the day, 
 
 **Tomorrow’s Top 3 Actions** pairs each suggestion with the original note. You can approve or dismiss it. A vent on its own stays in the reflection without becoming a task.
 
+To correct a thought’s category, open its group under **Moments from your day**, choose **Change category**, then select a category and tap **Save category**. The correction stays in the saved reflection and preserves your action decisions. In a post-submission check on the public app in Edge at 375px, a note moved to **Good moments** and stayed there after **Refresh reflection** and a full page reload. [PR #30](https://github.com/VjPazhani/mind-mirror/pull/30)
+
 **Today’s actions** shows your approved suggestions starting the next day in Asia/Kolkata. Open **Original thought** for context. **Done** retires the task, and **Postpone** brings it back tomorrow. Unfinished tasks stay on the list until you finish them. The dashboard belongs to your personal diary and needs a connection.
 
 **Past days** lets you choose an earlier date and read that day’s saved thoughts and reflection. Expand a suggestion to see its original note and saved approval or dismissal. Past-day browsing is read-only. Return to today to continue writing.
