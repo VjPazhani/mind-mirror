@@ -1,4 +1,4 @@
-const CACHE = "mind-mirror-offline-v4";
+const CACHE = "mind-mirror-offline-v5";
 const OFFLINE = "/offline";
 const scenery = ["morning", "evening", "night", "winter"].map(theme => "/themes/" + theme + ".webp");
 

@@ -1,7 +1,7 @@
 import { MongoServerError } from "mongodb";
 import { generateDailyDigest, moveMoment } from "../domain/digest.ts";
 import type { Category, ImplicitAction } from "../domain/models.ts";
-import { collections } from "./mongodb.ts";
+import { collections, liveThought } from "./mongodb.ts";
 
 export type Decision = Exclude<ImplicitAction["status"], "pending">;
 
@@ -12,7 +12,8 @@ export async function regenerateDigest(workspaceId: string, day: string) {
   for (let attempt = 0; attempt < 8; attempt++) {
     // Read the version first so a competing write during generation invalidates this snapshot.
     const current = await digests.findOne(filter);
-    const entries = await thoughts.find(filter, { projection: { _id: 0 } }).sort({ capturedAt: 1, id: 1 }).toArray();
+    const entries = await thoughts.find({ ...filter, ...liveThought }, { projection: { _id: 0 } })
+      .sort({ capturedAt: 1, id: 1 }).toArray();
     const generated = generateDailyDigest({ ...filter, generatedAt: new Date().toISOString() }, entries);
     if (!current) {
       try {

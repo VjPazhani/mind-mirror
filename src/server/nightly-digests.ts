@@ -1,6 +1,6 @@
 import { diaryDay } from "../domain/dates.ts";
 import { regenerateDigest } from "./digests.ts";
-import { collections } from "./mongodb.ts";
+import { collections, liveThought } from "./mongodb.ts";
 
 export async function runNightlyDigests(runStartedAt: string) {
   const localDay = diaryDay(runStartedAt);
@@ -12,7 +12,7 @@ export async function runNightlyDigests(runStartedAt: string) {
   let processed = 0;
 
   for await (const { personal } of sessions.find({}, { projection: { _id: 0, personal: 1 } })) {
-    if (!await thoughts.findOne({ workspaceId: personal, day }, { projection: { _id: 1 } })) continue;
+    if (!await thoughts.findOne({ workspaceId: personal, day, ...liveThought }, { projection: { _id: 1 } })) continue;
     await regenerateDigest(personal, day);
     processed += 1;
   }

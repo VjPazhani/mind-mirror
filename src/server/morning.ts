@@ -1,6 +1,6 @@
 import { extractImplicitAction } from "../domain/classification.ts";
 import { morningState, type FollowUp, type MorningAction } from "../domain/morning.ts";
-import { collections, type StoredDigest } from "./mongodb.ts";
+import { collections, liveThought, type StoredDigest } from "./mongodb.ts";
 
 function decisions(digest: Pick<StoredDigest, "actions" | "previousDecisions">) {
   return [...digest.actions, ...digest.previousDecisions ?? []];
@@ -32,13 +32,14 @@ export async function morningActions(workspaceId: string, today: string): Promis
   if (!due.length) return [];
 
   const sources = await thoughts.find({
-    workspaceId, id: { $in: due.map(item => item.sourceId) },
+    workspaceId, id: { $in: due.map(item => item.sourceId) }, ...liveThought,
   }, { projection: { _id: 0 } }).toArray();
   const byId = new Map(sources.map(thought => [thought.id, thought]));
-  return due.map(({ action, state, sourceId, sourceDay }) => {
+  return due.flatMap(({ action, state, sourceId, sourceDay }) => {
     const thought = byId.get(sourceId);
-    const text = action.text ?? (thought && extractImplicitAction(thought)?.text) ?? thought?.text;
-    return { id: action.id, sourceDay, text: text ?? "Original action unavailable", quote: thought?.text, state };
+    if (!thought) return [];
+    const text = action.text ?? extractImplicitAction(thought)?.text ?? thought.text;
+    return [{ id: action.id, sourceDay, text, quote: thought.text, state }];
   });
 }
 
