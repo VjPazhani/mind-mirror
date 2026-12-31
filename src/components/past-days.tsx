@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { nextDiaryDay } from "../domain/dates.ts";
 import type { DailyDigest, Thought } from "../domain/models.ts";
 import { request } from "./diary-request.ts";
 import { Reflection } from "./reflection.tsx";
@@ -45,12 +46,17 @@ function SavedEntries({ day }: { day: string }) {
   </div>;
 }
 
+function previousDay(day: string) {
+  // Work with the diary's calendar date without applying the browser's time zone.
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function PastDays({ today }: { today: string }) {
-  // The server supplies today's Kolkata calendar date. Step back in UTC calendar space.
-  const yesterday = new Date(today + "T00:00:00Z");
-  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
-  const latest = yesterday.toISOString().slice(0, 10);
+  const latest = previousDay(today);
   const [day, setDay] = useState(latest);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= "0001-01-01" && day <= latest;
 
   return <div className="wrap space-y-6 pt-5 sm:pt-8">
     <div className="space-y-3 border-b border-line pb-5">
@@ -59,10 +65,16 @@ export function PastDays({ today }: { today: string }) {
       <label className="block w-fit text-sm font-semibold">
         Diary date
         <input className="control mt-1 block max-w-full bg-surface" type="date"
-          value={day} max={latest} onChange={event => setDay(event.target.value)} />
+          value={day} min="0001-01-01" max={latest} onChange={event => setDay(event.target.value)} />
       </label>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Browse adjacent dates">
+        <button type="button" className="control" disabled={!valid || day === "0001-01-01"}
+          onClick={() => setDay(previousDay(day))}>Previous day</button>
+        <button type="button" className="control" disabled={!valid || day === latest}
+          onClick={() => setDay(nextDiaryDay(day))}>Next day</button>
+      </div>
     </div>
-    {day && day <= latest ? <SavedEntries key={day} day={day} />
+    {valid ? <SavedEntries key={day} day={day} />
       : <p role="status">Choose a date before today.</p>}
   </div>;
 }
