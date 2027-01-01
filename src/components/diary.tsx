@@ -45,9 +45,29 @@ export function Diary() {
   const [queued, setQueued] = useState<{ id: string; text: string }[]>([]);
   const [syncNotice, setSyncNotice] = useState("");
   const removed = useRef(new Set<string>());
+  const menu = useRef<HTMLDetailsElement>(null);
   const personalId = personal?.workspaceId;
   const personalDay = personal?.day;
   const busy = !!pending || (!personal && !error);
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      menu.current.open = false;
+      menu.current.querySelector("summary")?.focus();
+    }
+    function closeOnOutsideClick(event: PointerEvent) {
+      if (menu.current?.open && event.target instanceof Node && !menu.current.contains(event.target)) {
+        menu.current.open = false;
+      }
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -167,6 +187,8 @@ export function Diary() {
   function loadSample() {
     void run("sample", async () => {
       setDemo(await request<DiaryDay>("/api/sample-day", { method: "POST" }));
+      if (menu.current) menu.current.open = false;
+      setHistoryOpen(false);
       setView("Thoughts");
       window.scrollTo(0, 0);
     });
@@ -176,6 +198,7 @@ export function Diary() {
     void run("return", async () => {
       setPersonal(await loadPersonalDiary());
       setDemo(undefined);
+      if (menu.current) menu.current.open = false;
       setView("Thoughts");
       window.scrollTo(0, 0);
     });
@@ -266,71 +289,41 @@ export function Diary() {
     </button>
   );
 
-  const emptyDay = (
-    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-      <p className="text-subtle">No thoughts yet.</p>
-      <button type="button" onClick={reflect} disabled={busy}
-        className="min-h-11 font-medium text-pine hover:underline">
-        {pending === "reflect" ? "Reflecting…" : "Reflect on today"}
-      </button>
-    </div>
-  );
-
-  const workspaceSwitch = demo ? (
-    <button type="button" onClick={returnToDiary} disabled={busy} aria-label="Return to my diary"
-      className="min-h-11 text-sm font-semibold text-pine hover:underline">
-      <span aria-hidden="true">← </span>
-      <span className="sm:hidden">My diary</span>
-      <span className="hidden sm:inline">Return to my diary</span>
-    </button>
-  ) : hasNotes || visible?.digest ? (
-    <button type="button" disabled={busy} onClick={loadSample}
-      className="min-h-11 text-sm font-semibold text-pine hover:underline">
-      <span className="sm:hidden">Try sample</span>
-      <span className="hidden sm:inline">Load Sample Messy Day</span>
-    </button>
-  ) : null;
+  function navigate(next: typeof view | "Past days") {
+    if (menu.current) menu.current.open = false;
+    setHistoryOpen(next === "Past days");
+    if (next !== "Past days") setView(next);
+    window.scrollTo(0, 0);
+  }
 
   return (
     <div className="journal min-h-dvh bg-paper text-ink" data-theme={appearance.theme}
       data-motion={appearance.animate ? "on" : "off"}>
       <header className="border-b border-line/60">
-        <div className="wrap flex min-h-16 flex-wrap items-center justify-between gap-2 py-2 lg:min-h-20">
+        <div className="wrap flex min-h-15 items-center gap-2 py-2 lg:min-h-18">
           <Wordmark />
-          <div className="ml-auto hidden items-center gap-4 pr-4 lg:flex">
-            {demo && <span className="rounded-full bg-sage px-3 py-1 text-sm font-medium text-pine">Sample day</span>}
-            {!historyOpen && workspaceSwitch}
-          </div>
           {personal && !demo && (
-            <button type="button" className="control" disabled={busy} aria-pressed={historyOpen}
-              onClick={() => setHistoryOpen(!historyOpen)}>
+            <button type="button" className="control ml-auto hidden lg:inline-flex" disabled={busy}
+              aria-pressed={historyOpen} onClick={() => navigate(historyOpen ? "Thoughts" : "Past days")}>
               {historyOpen ? "Back to today" : "Past days"}
             </button>
           )}
           <ThemePicker appearance={appearance} />
+          {visible && <details ref={menu} className="relative z-20 lg:ml-2">
+            <summary aria-label="Diary menu" className="control px-3"><span aria-hidden="true">⋯</span></summary>
+            <div className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-2xl border border-line bg-surface p-3 shadow-xl">
+              {demo ? (
+                <button type="button" className="control w-full" disabled={busy} onClick={returnToDiary}>Return to my diary</button>
+              ) : personal && <>
+                <DiaryAccount workspaceId={personal.workspaceId} signedIn={!!personal.signedIn}
+                  reflected={!!personal.digest} busy={busy || !!draft.trim()} />
+                <button type="button" className="control w-full" disabled={busy} onClick={loadSample}>Try an example</button>
+              </>}
+            </div>
+          </details>}
         </div>
-        {visible && !historyOpen && (
-          <nav aria-label="Diary views" className="wrap flex flex-wrap items-center gap-x-3 sm:gap-x-6 lg:hidden">
-            {(["Thoughts", "Reflection"] as const).map((name) => (
-              <button key={name} type="button" aria-pressed={view === name} disabled={busy}
-                onClick={() => setView(name)}
-                className="min-h-11 flex-1 border-b-[3px] border-transparent text-[15px] font-medium text-ink aria-pressed:border-pine aria-pressed:font-bold">
-                {name}
-              </button>
-            ))}
-            {workspaceSwitch}
-          </nav>
-        )}
       </header>
-      <main aria-busy={busy} className="pb-12">
-        {historyOpen && personal ? <PastDays key={personal.workspaceId} today={personal.day} /> : <>
-        {personal && !demo && <DiaryAccount workspaceId={personal.workspaceId} signedIn={!!personal.signedIn}
-          reflected={!!personal.digest} busy={busy || !!draft.trim()} />}
-        {visible && (
-          <DayBanner day={visible.day} count={visible.thoughts.length}
-            suggestions={needsRefresh ? undefined : visible.digest?.actions.length} reflecting={reflecting}
-            animate={appearance.animate} theme={appearance.theme} demo={!!demo} />
-        )}
+      <main aria-busy={busy} className="pb-24 lg:pb-12">
         {error && (
           <div className="wrap mt-5 space-y-3">
             <p role="alert" className="notice">{error}</p>
@@ -341,62 +334,80 @@ export function Diary() {
           </div>
         )}
         {!visible && !error && <p role="status" className="wrap mt-8 text-subtle">Opening your diary…</p>}
-        {visible && (
-          <div className="wrap grid items-start gap-6 pt-5 sm:pt-7 lg:grid-cols-2 lg:gap-12 lg:pt-9 [@media(max-height:600px)]:gap-y-3 [@media(max-height:600px)]:pt-3">
-            <div className={reflecting ? "hidden lg:block" : ""}>
-              {!demo && (
-                <><Composer draft={draft} setDraft={setDraft} save={save} saving={pending === "save"} busy={busy}
-                  theme={appearance.theme} animate={appearance.animate} />
-                {queued.length > 0 && <section className="mt-3" aria-label="Pending thoughts">
-                  <p role="status">Saved on this device</p>
-                  <ul>{queued.map(note => <li className="wrap-anywhere" key={note.id}>{note.text}</li>)}</ul>
-                </section>}
-                {syncNotice && <p role="status">{syncNotice}</p>}</>
-              )}
-              {!hasNotes && !queued.length && !visible.digest && <div className="mt-2 hidden lg:block">{emptyDay}</div>}
-              {hasNotes && (
-                <div className={demo ? "space-y-5" : "mt-5 space-y-5"}>
-                  <div className="lg:hidden">{reflectButton}</div>
-                  <ThoughtFeed thoughts={visible.thoughts} title={demo ? "Sample day" : "Today’s thoughts"}
-                    busy={busy} onDelete={demo ? undefined : removeThought} />
-                </div>
-              )}
-            </div>
-            <div className="contents lg:block lg:min-w-0 lg:space-y-6">
-              {!demo && <MorningDashboard key={visible.workspaceId + visible.day} reflecting={reflecting} />}
-              <div className={!reflecting && (hasNotes || visible.digest) ? "hidden lg:block" : ""}>
-                {!hasNotes && !visible.digest ? (
+        {historyOpen && personal ? <PastDays key={personal.workspaceId} today={personal.day} /> : visible && (
+          <div className="wrap space-y-4 pt-4 lg:space-y-6 lg:pt-6">
+            <DayBanner day={visible.day} count={visible.thoughts.length} reflecting={reflecting}
+              animate={appearance.animate} theme={appearance.theme} demo={!!demo} compact />
+            <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-12">
+              <div className={reflecting ? "hidden lg:block" : ""}>
+                {!demo && (
                   <>
-                    {reflecting && <div className="mb-5 lg:hidden">{emptyDay}</div>}
-                    <SamplePreview onLoad={loadSample} busy={busy} loading={pending === "sample"} />
+                    <Composer draft={draft} setDraft={setDraft} save={save} saving={pending === "save"} busy={busy}
+                      theme={appearance.theme} animate={appearance.animate} />
+                    {queued.length > 0 && <section className="mt-3" aria-label="Pending thoughts">
+                      <p role="status">Saved on this device</p>
+                      <ul>{queued.map(note => <li className="wrap-anywhere" key={note.id}>{note.text}</li>)}</ul>
+                    </section>}
+                    {syncNotice && <p role="status">{syncNotice}</p>}
                   </>
-                ) : visible.digest ? (
-                  <div className="space-y-5">
-                    {needsRefresh && (
-                      <div className="space-y-2">
-                        <p role="status" className="text-sm text-subtle">Refresh to include your latest thoughts.</p>
-                        {refreshButton}
-                      </div>
-                    )}
+                )}
+                <div className="mt-5 space-y-3">
+                  <ThoughtFeed thoughts={visible.thoughts} title={demo ? "Sample thoughts" : "Today’s thoughts"}
+                    busy={busy} onDelete={demo ? undefined : removeThought} />
+                  {!hasNotes && <p className="text-sm text-subtle">No thoughts yet.</p>}
+                  {(hasNotes || visible.digest) && (
+                    <div className="lg:hidden">{visible.digest && !needsRefresh ? (
+                      <button type="button" className="control primary w-full" onClick={() => navigate("Reflection")}>
+                        View today’s reflection <span aria-hidden="true">→</span>
+                      </button>
+                    ) : reflectButton}</div>
+                  )}
+                  {demo && <button type="button" className="control" disabled={busy} onClick={returnToDiary}>Return to my diary</button>}
+                  {!demo && !hasNotes && !visible.digest && (
+                    <button type="button" className="control lg:hidden" disabled={busy} onClick={loadSample}>
+                      Try an example
+                    </button>
+                  )}
+                </div>
+                {!demo && <MorningDashboard key={visible.workspaceId + visible.day} />}
+              </div>
+              <div className={reflecting ? "min-w-0" : "hidden lg:block lg:min-w-0"}>
+                {visible.digest ? (
+                  <div className="space-y-4">
+                    {needsRefresh && <p role="status" className="text-sm text-subtle">Refresh to include your latest thoughts.</p>}
                     <Reflection key={visible.digest.id + visible.digest.generatedAt} digest={visible.digest}
                       thoughts={visible.thoughts} busy={busy} onDecision={decide} onCategory={categorize} />
-                    {!needsRefresh && refreshButton}
+                    {refreshButton}
                   </div>
                 ) : (
-                  <section className="space-y-3">
-                    <h3 className="heading">Ready to reflect?</h3>
-                    <div className="space-y-5 rounded-2xl bg-sage p-5">
-                      <p>See the good moments, what felt heavy, and up to three things to take into tomorrow.</p>
+                  <div className="space-y-5">
+                    <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+                      <h3 className="heading">Ready to reflect?</h3>
+                      <p className="text-sm text-subtle">See what mattered today and what to carry into tomorrow.</p>
                       {reflectButton}
-                    </div>
-                  </section>
+                    </section>
+                    {!demo && !hasNotes && <SamplePreview onLoad={loadSample} busy={busy} loading={pending === "sample"} />}
+                  </div>
                 )}
               </div>
             </div>
           </div>
         )}
-        </>}
       </main>
+      {visible && (
+        <nav aria-label="Diary views" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden">
+          <div className="wrap grid grid-cols-3">
+            {(["Thoughts", "Reflection", "Past days"] as const).map(name => (
+              <button key={name} type="button" disabled={busy || (name === "Past days" && !!demo)}
+                aria-current={(historyOpen ? name === "Past days" : view === name) ? "page" : undefined}
+                className="min-h-12 border-t-2 border-transparent text-sm font-medium text-subtle aria-[current=page]:border-pine aria-[current=page]:font-bold aria-[current=page]:text-pine disabled:opacity-60"
+                onClick={() => navigate(name)}>
+                {name === "Thoughts" ? demo ? "Sample day" : "Today" : name}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
