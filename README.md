@@ -1,6 +1,6 @@
 # mind-mirror
 
-**[Try Mind Mirror](https://mind-mirror-lovat.vercel.app/)** — choose **Load Sample Messy Day**, then **Reflect on sample day** to see which thoughts become suggestions for tomorrow.
+**[Try Mind Mirror](https://mind-mirror-lovat.vercel.app/)** — open the diary menu, choose **Try an example**, then tap **Reflect on sample day**.
 
 Mind Mirror is a mobile-first Progressive Web App (PWA). It groups the day’s thoughts and suggests up to three things to do tomorrow. On supported mobile browsers you can add it to your home screen.
 
@@ -8,15 +8,23 @@ I built it because I’d end the day replaying a frustrating meeting while forge
 
 ## How it works
 
-Write a note in your own words and tap **Save thought**. At the end of the day, tap **Reflect on today** to see your notes grouped by task, work, health, knowledge, vents and wholesome moments.
+On **Today**, write a note in your own words and tap **Save thought**. At the end of the day, tap **Reflect on today** to review what you wrote. On mobile, the bottom navigation opens **Today**, **Reflection**, and **Past days**.
 
-**Tomorrow’s Top 3 Actions** pairs each suggestion with the original note. You can approve or dismiss it. A vent on its own stays in the reflection without becoming a task.
+**Reflection** starts with **Good moments** and **What felt heavy**. **For tomorrow** follows with up to three suggestions and their source quotes. You can approve or dismiss each suggestion. A vent on its own stays in the reflection without becoming a task.
 
-To correct a thought’s category, open its group under **Moments from your day**, choose **Change category**, then select a category and tap **Save category**. The correction stays in the saved reflection and preserves your action decisions. In a post-submission check on the public app in Edge at 375px, a note moved to **Good moments** and stayed there after **Refresh reflection** and a full page reload. [PR #30](https://github.com/VjPazhani/mind-mirror/pull/30)
+To correct a thought’s category, open the menu beside it in **Reflection**, select a category and tap **Save category**. The correction stays in the saved reflection and preserves your action decisions. In a post-submission check on the public app in Edge at 375px, a note moved to **Good moments** and stayed there after **Refresh reflection** and a full page reload. [PR #30](https://github.com/VjPazhani/mind-mirror/pull/30)
 
 **Today’s actions** shows your approved suggestions starting the next day in Asia/Kolkata. Open **Original thought** for context. **Done** retires the task, and **Postpone** brings it back tomorrow. Unfinished tasks stay on the list until you finish them. The dashboard belongs to your personal diary and needs a connection.
 
-**Past days** lets you choose an earlier date and read that day’s saved thoughts and reflection. Expand a suggestion to see its original note and saved approval or dismissal. Past-day browsing is read-only. Return to today to continue writing.
+**Past days** lets you choose an earlier date and read that day’s saved thoughts and reflection. Expand a suggestion to see its original note and saved approval or dismissal. You can delete saved thoughts from their menus. Return to **Today** to continue writing.
+
+## Mobile redesign (post-submission)
+
+Verified on the live app in Edge at 375px. The writing box was the first interactive element in Today’s main content. In the sample reflection, **Good moments** and **What felt heavy** appeared above **For tomorrow**. Both screens fit without horizontal scrolling. [PR #36](https://github.com/VjPazhani/mind-mirror/pull/36)
+
+| Today | Sample reflection |
+| --- | --- |
+| ![Live Today screen at 375px with the writing box first](docs/screenshots/pr36-today-375.png) | ![Live Reflection screen at 375px with Good moments above For tomorrow](docs/screenshots/pr36-reflection-375.png) |
 
 ## Appearance
 
@@ -26,18 +34,18 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 ## Try the sample day
 
-1. Tap **Load Sample Messy Day** (or **Try sample** on a small screen) to open ten notes in a separate demo diary.
+1. Open the diary menu and tap **Try an example** to open ten notes in a separate demo diary.
 2. Tap **Reflect on sample day**. If a reflection is already saved, open **Reflection** on mobile or look beside the notes on desktop.
 3. Expand a suggestion to see its source. Tap **Approve** on one and **Dismiss** on another. Tap **Refresh reflection** to see both decisions preserved.
-4. Open **What felt heavy** to find the complaint about three meetings and **Good moments** to find the cricket shot.
-5. Tap **My diary** on mobile or **Return to my diary** on desktop to go back to your own notes.
+4. Look under **What felt heavy** for the complaint about three meetings and under **Good moments** for the cricket shot.
+5. Open the diary menu and tap **Return to my diary** to go back to your own notes.
 
 ## Revisit a past day
 
 1. Open **Past days** from your personal diary.
 2. Choose a date before today to read its saved thoughts and reflection.
 3. Expand an action to see its source quote and whether you approved or dismissed it.
-4. Tap **Back to today** to resume your diary.
+4. Tap **Today** on mobile or **Back to today** on desktop to resume your diary.
 
 | Sample thought | Suggested action for tomorrow |
 | --- | --- |
