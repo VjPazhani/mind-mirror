@@ -65,7 +65,7 @@ function ActionRow({ action, day, disabled, onSave }: {
   );
 }
 
-export function MorningDashboard({ reflecting }: { reflecting: boolean }) {
+export function MorningDashboard() {
   const [agenda, setAgenda] = useState<Agenda>();
   const [collapsed, setCollapsed] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -124,9 +124,9 @@ export function MorningDashboard({ reflecting }: { reflecting: boolean }) {
 
   const actions = agenda?.actions ?? [];
   const remaining = actions.filter(action => action.state === "open").length;
+  if (!actions.length && !error) return null;
   return (
-    <section aria-label="Today’s actions" aria-busy={saving}
-      className={reflecting ? "hidden lg:block" : actions.length ? "order-first min-w-0" : ""}>
+    <section aria-label="Today’s actions" aria-busy={saving} className="mt-5 min-w-0">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="heading">Today’s actions</h3>
         {actions.length > 0 && (
@@ -146,11 +146,6 @@ export function MorningDashboard({ reflecting }: { reflecting: boolean }) {
           {error}
           <button type="button" className="control" disabled={saving} onClick={() => setReload(value => value + 1)}>Refresh</button>
         </div>
-      )}
-      {!actions.length && !error && (
-        <p className="text-sm text-subtle">
-          {agenda ? "Approve a suggestion in your reflection to see it here tomorrow." : "Checking for actions…"}
-        </p>
       )}
       {agenda && actions.length > 0 && (
         <ul id="today-actions" hidden={collapsed} className="divide-y divide-line rounded-2xl border border-line bg-surface shadow-xs">

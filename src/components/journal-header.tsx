@@ -18,7 +18,7 @@ export function Wordmark() {
   );
 }
 
-export function DayBanner({ day, count, suggestions, reflecting, theme, animate, demo }: {
+export function DayBanner({ day, count, suggestions, reflecting, theme, animate, demo, compact = false }: {
   day: string;
   count: number;
   suggestions?: number;
@@ -26,10 +26,11 @@ export function DayBanner({ day, count, suggestions, reflecting, theme, animate,
   theme: Theme;
   animate: boolean;
   demo: boolean;
+  compact?: boolean;
 }) {
   const { greeting, message } = scenes[theme];
   return (
-    <div className="day-banner">
+    <div className={compact ? "day-banner compact-banner" : "day-banner"}>
       <div aria-hidden="true" className="scenery" key={theme}>
         <Image src={`/themes/${theme}.webp`} alt="" width={1774} height={887}
           loading="eager" fetchPriority="high" unoptimized className="size-full" />
@@ -37,19 +38,21 @@ export function DayBanner({ day, count, suggestions, reflecting, theme, animate,
       </div>
       <div className="wrap relative">
         <time dateTime={day} className="block text-[clamp(.67rem,3vw,.875rem)] font-bold tracking-[.13em] uppercase">
-          {demo && <span className="lg:hidden">Sample day · </span>}
+          {demo && !compact && <span className="lg:hidden">Sample day · </span>}
           {dateLabel.format(new Date(day)).replace(" ", ", ")}
         </time>
         <h2 className="mt-1 font-display text-[clamp(1.65rem,8.7vw,3.35rem)] leading-[1.15] font-bold tracking-tight sm:text-[clamp(2rem,5vw,3.35rem)]">
-          <span className="lg:hidden">{reflecting ? "Your reflection" : greeting}</span>
-          <span className="hidden lg:inline">{greeting}</span>
+          {compact ? (reflecting ? "Your reflection" : demo ? "Sample day" : "Today") : <>
+            <span className="lg:hidden">{reflecting ? "Your reflection" : greeting}</span>
+            <span className="hidden lg:inline">{greeting}</span>
+          </>}
         </h2>
-        <p className="mt-1 text-[clamp(.9rem,4.2vw,1.2rem)] font-medium">
+        {!compact && <p className="mt-1 text-[clamp(.9rem,4.2vw,1.2rem)] font-medium">
           {count === 0 ? message : count + (count === 1 ? " thought" : " thoughts")}
           {suggestions !== undefined && count > 0 && (
             <> · {suggestions} {suggestions === 1 ? "suggestion" : "suggestions"}</>
           )}
-        </p>
+        </p>}
       </div>
     </div>
   );

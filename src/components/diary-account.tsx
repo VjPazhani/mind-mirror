@@ -42,7 +42,7 @@ export function DiaryAccount({ workspaceId, signedIn, reflected, busy }: {
     if (mode) void submit(mode);
   }
 
-  return <section aria-label="Diary account" className="wrap my-3 space-y-2 text-sm">
+  return <section aria-label="Diary account" className="space-y-2 text-sm">
     {signedIn ? <button className="control" disabled={busy || sending} onClick={() => void submit("signOut")}>Sign out</button>
       : mode ? <form onSubmit={onSubmit} className="max-w-lg space-y-3 rounded-xl border border-line bg-surface p-4">
         <label className="block">{mode === "create" ? "Save your private sign-in key" : "Private sign-in key"}

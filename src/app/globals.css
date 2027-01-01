@@ -126,6 +126,21 @@
   @media (min-width: 40rem) and (max-width: 62rem) {
     .scenery { mask-image: linear-gradient(to right, transparent 6%, black 47%); }
   }
+  .compact-banner {
+    height: auto;
+    min-height: 5.25rem;
+    padding: .8rem 0;
+    border-radius: 1rem;
+  }
+  .compact-banner .wrap { padding-inline: 1rem; }
+  .compact-banner h2 { font-size: clamp(1.75rem, 7.5vw, 2.65rem); }
+  .compact-banner .scenery {
+    left: auto;
+    right: 0;
+    transform: none;
+    aspect-ratio: 2.25;
+    mask-image: linear-gradient(to right, transparent, black 45%);
+  }
   @media (prefers-reduced-motion: no-preference) {
     .journal[data-motion="on"] { transition: background-color .35s, color .35s; }
     .journal[data-motion="on"] .scenery { animation: scene-arrival .45s ease-out; }

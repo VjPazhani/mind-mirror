@@ -67,10 +67,9 @@ export function Composer({ draft, setDraft, save, saving, busy, theme, animate }
   const [focused, setFocused] = useState(false);
   return (
     <form onSubmit={save}>
-      <label htmlFor="thought" className="heading mb-3 block">What’s on your mind?</label>
-      <p id="diary-privacy" className="mb-3 text-sm text-subtle">Anyone using this browser profile can open the current diary. Sign out of your account on shared devices.</p>
       <div className="rounded-2xl border border-line bg-surface p-3 shadow-xs focus-within:border-pine sm:p-4">
-        <div className="relative">
+        <label htmlFor="thought" className="heading mb-2 block">What’s on your mind?</label>
+        <div className="relative rounded-xl border border-line/60 bg-paper p-2">
           <textarea id="thought" aria-describedby="diary-privacy" value={draft} onChange={(event) => setDraft(event.target.value)}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
             disabled={busy} maxLength={5000} rows={2}
@@ -88,6 +87,7 @@ export function Composer({ draft, setDraft, save, saving, busy, theme, animate }
           </button>
         </div>
       </div>
+      <p id="diary-privacy" className="mt-2 text-xs text-subtle">Anyone using this browser profile can open the current diary. Sign out of your account on shared devices.</p>
     </form>
   );
 }
@@ -127,8 +127,8 @@ export function ThoughtFeed({ thoughts, title, busy, onDelete }: {
             <time dateTime={capturedAt} className="mb-1 block text-xs font-medium text-subtle tabular-nums sm:pt-1">
               {captureTime.format(new Date(capturedAt))}
             </time>
-            <div className="min-w-0">
-              <p className="leading-6 wrap-anywhere whitespace-pre-wrap">{text}</p>
+            <div className="relative min-w-0">
+              <p className={onDelete ? "min-h-11 pr-12 leading-6 wrap-anywhere whitespace-pre-wrap" : "leading-6 wrap-anywhere whitespace-pre-wrap"}>{text}</p>
               {onDelete && (confirm === id ? (
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-subtle">Remove this thought from your diary, reflection and actions?</p>
@@ -141,8 +141,11 @@ export function ThoughtFeed({ thoughts, title, busy, onDelete }: {
                   </div>
                 </div>
               ) : (
-                <button type="button" className="min-h-11 text-sm font-semibold text-pine hover:underline"
-                  disabled={busy || deleting} onClick={() => { setFeedback(""); setConfirm(id); }}>Delete thought</button>
+                <details className="absolute top-0 right-0 z-1">
+                  <summary aria-label="Thought options" className="flex size-11 items-center justify-center rounded-lg text-lg text-pine hover:bg-sage"><span aria-hidden="true">⋯</span></summary>
+                  <button type="button" className="control absolute right-0 bg-surface whitespace-nowrap shadow-md"
+                    disabled={busy || deleting} onClick={() => { setFeedback(""); setConfirm(id); }}>Delete thought</button>
+                </details>
               ))}
             </div>
           </li>
