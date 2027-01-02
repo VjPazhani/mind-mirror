@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
+import { createHash } from "node:crypto";
 import { NextRequest } from "next/server.js";
 import { MongoServerError } from "mongodb";
 import { nextDiaryDay } from "../../src/domain/dates.ts";
 import type { Thought } from "../../src/domain/models.ts";
 import { sampleDay, sampleThoughts } from "../../src/fixtures/sample-day.ts";
-import type { StoredDigest, StoredThought, WorkspaceSession } from "../../src/server/mongodb.ts";
+import type { EmailLink, StoredDigest, StoredThought, WorkspaceSession } from "../../src/server/mongodb.ts";
 
 const stored: StoredThought[] = [];
 const sessions: WorkspaceSession[] = [];
 const logins = new Map<string, WorkspaceSession & { expiresAt: Date }>();
+const emailLinks = new Map<string, EmailLink>();
+const emailLimits = new Map<string, number>();
 let digestRows: StoredDigest[] = [];
 let afterThoughtSnapshot: (() => Promise<void>) | undefined;
 let beforeDigestReplace: (() => Promise<void>) | undefined;
@@ -33,10 +36,34 @@ const memoryCollections = {
     insertOne(row: WorkspaceSession) { sessions.push({ ...row }); },
     find() { return sessions; },
     findOne(filter: Partial<WorkspaceSession>) { return sessions.find((row) => matches(row, filter)) ?? null; },
-    updateOne(filter: { _id: string }, update: { $set: { accountKeyHash: string } }) {
-      const row = sessions.find(s => s._id === filter._id && !s.accountKeyHash);
-      if (row) Object.assign(row, update.$set);
+    updateOne(filter: Partial<WorkspaceSession>, update: { $set: { email: string }; $unset: { accountKeyHash: string } }) {
+      const row = sessions.find(s => matches(s, filter));
+      if (row) {
+        if (sessions.some(s => s.email === update.$set.email)) throw new MongoServerError({ code: 11000 });
+        Object.assign(row, update.$set);
+        delete row.accountKeyHash;
+      }
       return { modifiedCount: row ? 1 : 0 };
+    },
+  },
+  emailLinks: {
+    insertOne(row: EmailLink) { emailLinks.set(row._id, row); },
+    findOne(filter: { _id: string; browserHash: string; expiresAt: { $gt: Date } }) {
+      const row = emailLinks.get(filter._id);
+      return row && row.browserHash === filter.browserHash && row.expiresAt > filter.expiresAt.$gt ? row : null;
+    },
+    findOneAndDelete(filter: { _id: string; browserHash: string; expiresAt: { $gt: Date } }) {
+      const row = this.findOne(filter);
+      if (row) emailLinks.delete(row._id);
+      return row;
+    },
+    deleteOne(filter: { _id: string }) { emailLinks.delete(filter._id); },
+  },
+  emailLimits: {
+    findOneAndUpdate(filter: { _id: string }) {
+      const count = (emailLimits.get(filter._id) ?? 0) + 1;
+      emailLimits.set(filter._id, count);
+      return { count };
     },
   },
   accountSessions: {
@@ -228,6 +255,8 @@ test("retrying an offline save after midnight keeps one thought on its capture d
 });
 beforeEach(() => {
   logins.clear();
+  emailLinks.clear();
+  emailLimits.clear();
   stored.length = 0;
   sessions.length = 0;
   digestRows = [];
@@ -243,19 +272,45 @@ async function changeDecision(visit: ReturnType<typeof browser>, id: string, sta
 }
 
 const tomorrow = nextDiaryDay(sampleDay);
-test("account sign-in opens the claimed diary on a second browser and sign-out restores its guest diary", async () => {
+test("email migration and second-browser sign-in preserve the diary and restore the guest diary on sign out", async t => {
   const first = browser();
   const second = browser();
   const key = "mm_" + "f0".repeat(32);
+  const email = "diary@example.test";
+  const links: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    assert.equal(url, "https://api.resend.com/emails");
+    const payload = JSON.parse(String(init.body));
+    assert.deepEqual(payload.to, [email]);
+    const link = payload.text.match(/https:\/\/diary\.test\/account\/confirm#([a-f0-9]{64})/);
+    assert.ok(link);
+    links.push(link[1]);
+    return new Response(null, { status: 200 });
+  });
+  const vars = { RESEND_API_KEY: "test-key", SIGN_IN_FROM: "test@example.test", SIGN_IN_ORIGIN: "https://diary.test" };
+  const previous = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]));
+  Object.assign(process.env, vars);
+  t.after(() => {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
   const { workspaceId } = await first(list, personalPath);
-  await approveForTomorrow(first, ["I'll return my borrowed book tomorrow."]);
+  const actions = await approveForTomorrow(first, ["I'll return my borrowed book tomorrow.", "I'll call Mo tomorrow."]);
+  await changeDecision(first, actions[1].id, "dismissed");
   const original = await first(list, personalPath);
+  sessions[0].accountKeyHash = createHash("sha256").update(key).digest("hex");
   const other = await second(list, personalPath);
   await second(save, "/api/thoughts", "POST", "My separate guest note");
-  await second(account, "/api/account", "POST", { operation: "create", key, workspaceId }, 409);
-  await first(account, "/api/account", "POST", { operation: "create", key, workspaceId });
-  await second(account, "/api/account", "POST", { operation: "signIn", key: "mm_" + "01".repeat(32) }, 401);
-  await second(account, "/api/account", "POST", { operation: "signIn", key });
+  await first(account, "/api/account", "POST", { operation: "migrate", email, key });
+  await second(account, "/api/account", "POST", { operation: "confirm", token: links[0] }, 400);
+  await first(account, "/api/account", "POST", { operation: "confirm", token: links[0] });
+  await first(account, "/api/account", "POST", { operation: "confirm", token: links[0] }, 400);
+  assert.equal(sessions[0].accountKeyHash, undefined);
+  assert.equal(sessions[0].email, email);
+  await second(account, "/api/account", "POST", { operation: "signIn", email });
+  await second(account, "/api/account", "POST", { operation: "confirm", token: links[1] });
   assert.deepEqual(await second(list, personalPath), { ...original, signedIn: true });
   await second(account, "/api/account", "POST", { operation: "signOut" });
   const restored = await second(list, personalPath);
@@ -264,6 +319,12 @@ test("account sign-in opens the claimed diary on a second browser and sign-out r
   assert.equal((await first(list, personalPath)).signedIn, true);
   await first(account, "/api/account", "POST", { operation: "signOut" });
   assert.notEqual((await first(list, personalPath)).workspaceId, workspaceId);
+  await second(account, "/api/account", "POST", { operation: "link", email, workspaceId: other.workspaceId });
+  await second(account, "/api/account", "POST", { operation: "confirm", token: links[2] }, 409);
+  assert.equal((await second(list, personalPath)).workspaceId, other.workspaceId);
+  await second(account, "/api/account", "POST", { operation: "signIn", email });
+  mock.timers.setTime(Date.now() + 16 * 60 * 1000);
+  await second(account, "/api/account", "POST", { operation: "confirm", token: links[3] }, 400);
 });
 const morningPath = "/api/morning";
 

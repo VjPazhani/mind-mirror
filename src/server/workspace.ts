@@ -12,7 +12,7 @@ export function workspaceMode(params: URLSearchParams) {
   return mode === "personal" || mode === "demo" ? mode : null;
 }
 
-function tokenHash(token: string) {
+export function tokenHash(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
@@ -28,24 +28,20 @@ export async function readSession(request: NextRequest) {
   const { sessions } = await collections();
   const guest = await sessions.findOne({ _id: tokenHash(token) });
   // Claiming the diary revokes the original guest cookie as an access credential.
-  return guest && !guest.accountKeyHash ? { ...guest, signedIn: false } : null;
+  return guest && !guest.accountKeyHash && !guest.email ? { ...guest, signedIn: false } : null;
 }
 
-export async function openAccount(request: NextRequest, key: string, claim: string | undefined) {
-  const { sessions, accountSessions } = await collections();
-  const accountKeyHash = tokenHash(key);
-  if (claim !== undefined) {
-    const guest = await readSession(request);
-    if (!guest || guest.signedIn || guest.personal !== claim) return null;
-    const updated = await sessions.updateOne({ _id: guest._id, accountKeyHash: { $exists: false } }, { $set: { accountKeyHash } });
-    if (!updated.modifiedCount) return null;
-  }
-  const owner = await sessions.findOne({ accountKeyHash });
-  if (!owner) return null;
+export async function issueAccountSession(personal: string) {
+  const { accountSessions } = await collections();
   const token = randomBytes(32).toString("hex");
-  await accountSessions.insertOne({ _id: tokenHash(token), personal: owner.personal, demo: randomUUID(),
+  await accountSessions.insertOne({ _id: tokenHash(token), personal, demo: randomUUID(),
     expiresAt: new Date(Date.now() + accountLifetime * 1000) });
   return token;
+}
+
+export async function hasLinkedEmail(personal: string) {
+  const { sessions } = await collections();
+  return !!await sessions.findOne({ personal, email: { $exists: true } }, { projection: { _id: 1 } });
 }
 
 export async function closeAccount(request: NextRequest) {
