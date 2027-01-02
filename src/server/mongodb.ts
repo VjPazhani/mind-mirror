@@ -17,6 +17,17 @@ export interface WorkspaceSession {
   personal: string;
   demo: string;
   accountKeyHash?: string;
+  googleSubject?: string;
+}
+
+export interface GoogleSignIn {
+  _id: string;
+  browserHash: string;
+  personal?: string;
+  verifier: string;
+  nonce: string;
+  purpose: "signIn" | "link" | "migrate";
+  expiresAt: Date;
 }
 
 async function connect() {
@@ -30,14 +41,18 @@ async function connect() {
     const digests = db.collection<StoredDigest>("digests");
     const sessions = db.collection<WorkspaceSession>("workspace_sessions");
     const accountSessions = db.collection<WorkspaceSession & { expiresAt: Date }>("account_sessions");
+    const googleSignIns = db.collection<GoogleSignIn>("google_sign_ins");
     await Promise.all([
       thoughts.createIndex({ workspaceId: 1, id: 1 }, { unique: true }),
       thoughts.createIndex({ workspaceId: 1, day: 1, capturedAt: 1, id: 1 }),
       digests.createIndex({ workspaceId: 1, day: 1 }, { unique: true }),
       sessions.createIndex({ accountKeyHash: 1 }, { unique: true, sparse: true }),
+      sessions.createIndex({ googleSubject: 1 }, { unique: true, sparse: true }),
+      sessions.createIndex({ personal: 1 }),
       accountSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      googleSignIns.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     ]);
-    return { thoughts, digests, sessions, accountSessions, client };
+    return { thoughts, digests, sessions, accountSessions, googleSignIns, client };
   } catch (error) {
     await client.close();
     throw error;

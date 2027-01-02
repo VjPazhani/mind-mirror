@@ -55,7 +55,8 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 ## Current limits
 
-- Guests can write, try the sample day and reflect without an account. After a personal reflection, choose **Keep this diary across devices** and store the generated private key in a password manager. On another device, choose **Sign in** and enter the key. The account opens the original diary, including saved reflections and decisions. Signing out restores that device's separate guest diary, or starts a fresh guest diary on the original device. A guest who clears the cookie loses access. Anyone with the sign-in key can open the linked diary, and there is no email recovery.
+- Guests can write, try the sample day and reflect without an account. After a personal reflection, open the diary menu and choose **Keep this diary across devices** to link your Google account. On another device, choose **Continue with Google** and use the same account. Signing out restores that device’s separate guest diary or starts a fresh guest diary.
+- If you already have a private diary key, choose **I have an old diary key**, enter it and select **Link diary with Google**. If you’re still signed in to a key-based diary, choose **Link this diary to Google**. Migration keeps the same diary, reflections and decisions, then retires the old key.
 - Diary days use Asia/Kolkata time. English phrase rules can miss indirect commitments. Approving a suggestion saves your decision without scheduling a reminder.
 - Open your personal diary online once to enable offline capture. After an offline refresh, the writing box, selected theme, and scenery stay available. **Save thought** shows **Saved on this device**, then **Synced** when the open diary reconnects. Clearing site data removes pending notes. Open the full diary online for earlier entries and reflections.
 
@@ -79,6 +80,8 @@ npm run dev
 `check:db` pings MongoDB and checks read access without displaying diary entries or changing data. An existing shell variable overrides the corresponding value in `.env.local`. To verify writes, save a sample thought in your personal diary and reload.
 
 Open [localhost:3000](http://localhost:3000).
+
+For Google sign-in, create a Web application OAuth client and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `SIGN_IN_ORIGIN` as server variables. Register `http://localhost:3000/account/confirm` for local use and `https://mind-mirror-lovat.vercel.app/account/confirm` for production. Set the Vercel production origin to `https://mind-mirror-lovat.vercel.app`. Google’s consent configuration controls who can sign in while the client is in testing. Guest diaries work without these variables. [Google OAuth setup](https://developers.google.com/identity/openid-connect/openid-connect)
 
 ## CI and deployment
 
