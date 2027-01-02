@@ -3,16 +3,16 @@ import { afterEach, beforeEach, mock, test } from "node:test";
 import { createHash } from "node:crypto";
 import { NextRequest } from "next/server.js";
 import { MongoServerError } from "mongodb";
+import { OAuth2Client } from "google-auth-library";
 import { nextDiaryDay } from "../../src/domain/dates.ts";
 import type { Thought } from "../../src/domain/models.ts";
 import { sampleDay, sampleThoughts } from "../../src/fixtures/sample-day.ts";
-import type { EmailLink, StoredDigest, StoredThought, WorkspaceSession } from "../../src/server/mongodb.ts";
+import type { GoogleSignIn, StoredDigest, StoredThought, WorkspaceSession } from "../../src/server/mongodb.ts";
 
 const stored: StoredThought[] = [];
 const sessions: WorkspaceSession[] = [];
 const logins = new Map<string, WorkspaceSession & { expiresAt: Date }>();
-const emailLinks = new Map<string, EmailLink>();
-const emailLimits = new Map<string, number>();
+const googleSignIns = new Map<string, GoogleSignIn>();
 let digestRows: StoredDigest[] = [];
 let afterThoughtSnapshot: (() => Promise<void>) | undefined;
 let beforeDigestReplace: (() => Promise<void>) | undefined;
@@ -36,35 +36,28 @@ const memoryCollections = {
     insertOne(row: WorkspaceSession) { sessions.push({ ...row }); },
     find() { return sessions; },
     findOne(filter: Partial<WorkspaceSession>) { return sessions.find((row) => matches(row, filter)) ?? null; },
-    updateOne(filter: Partial<WorkspaceSession>, update: { $set: { email: string }; $unset: { accountKeyHash: string } }) {
+    updateOne(filter: Partial<WorkspaceSession>, update: { $set: { googleSubject: string }; $unset: { accountKeyHash: string } }) {
       const row = sessions.find(s => matches(s, filter));
       if (row) {
-        if (sessions.some(s => s.email === update.$set.email)) throw new MongoServerError({ code: 11000 });
+        if (sessions.some(s => s.googleSubject === update.$set.googleSubject)) throw new MongoServerError({ code: 11000 });
         Object.assign(row, update.$set);
         delete row.accountKeyHash;
       }
       return { modifiedCount: row ? 1 : 0 };
     },
   },
-  emailLinks: {
-    insertOne(row: EmailLink) { emailLinks.set(row._id, row); },
+  googleSignIns: {
+    insertOne(row: GoogleSignIn) { googleSignIns.set(row._id, row); },
     findOne(filter: { _id: string; browserHash: string; expiresAt: { $gt: Date } }) {
-      const row = emailLinks.get(filter._id);
+      const row = googleSignIns.get(filter._id);
       return row && row.browserHash === filter.browserHash && row.expiresAt > filter.expiresAt.$gt ? row : null;
     },
     findOneAndDelete(filter: { _id: string; browserHash: string; expiresAt: { $gt: Date } }) {
       const row = this.findOne(filter);
-      if (row) emailLinks.delete(row._id);
+      if (row) googleSignIns.delete(row._id);
       return row;
     },
-    deleteOne(filter: { _id: string }) { emailLinks.delete(filter._id); },
-  },
-  emailLimits: {
-    findOneAndUpdate(filter: { _id: string }) {
-      const count = (emailLimits.get(filter._id) ?? 0) + 1;
-      emailLimits.set(filter._id, count);
-      return { count };
-    },
+    deleteOne(filter: { _id: string }) { googleSignIns.delete(filter._id); },
   },
   accountSessions: {
     insertOne(row: WorkspaceSession & { expiresAt: Date }) { logins.set(row._id, row); },
@@ -255,8 +248,7 @@ test("retrying an offline save after midnight keeps one thought on its capture d
 });
 beforeEach(() => {
   logins.clear();
-  emailLinks.clear();
-  emailLimits.clear();
+  googleSignIns.clear();
   stored.length = 0;
   sessions.length = 0;
   digestRows = [];
@@ -272,22 +264,23 @@ async function changeDecision(visit: ReturnType<typeof browser>, id: string, sta
 }
 
 const tomorrow = nextDiaryDay(sampleDay);
-test("email migration and second-browser sign-in preserve the diary and restore the guest diary on sign out", async t => {
+test("Google migration and second-browser sign-in preserve the diary and restore guest mode on sign out", async t => {
   const first = browser();
   const second = browser();
   const key = "mm_" + "f0".repeat(32);
-  const email = "diary@example.test";
-  const links: string[] = [];
-  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    assert.equal(url, "https://api.resend.com/emails");
-    const payload = JSON.parse(String(init.body));
-    assert.deepEqual(payload.to, [email]);
-    const link = payload.text.match(/https:\/\/diary\.test\/account\/confirm#([a-f0-9]{64})/);
-    assert.ok(link);
-    links.push(link[1]);
-    return new Response(null, { status: 200 });
+  const subject = "test-google-subject";
+  let nonce: string | null = null;
+  t.mock.method(OAuth2Client.prototype, "getToken", async (options: { code: string; codeVerifier: string }) => {
+    assert.equal(options.code, "google-code");
+    assert.ok(options.codeVerifier.length >= 43);
+    return { tokens: { id_token: "verified-by-test-provider" } };
   });
-  const vars = { RESEND_API_KEY: "test-key", SIGN_IN_FROM: "test@example.test", SIGN_IN_ORIGIN: "https://diary.test" };
+  t.mock.method(OAuth2Client.prototype, "verifyIdToken", async (options: { idToken: string; audience: string }) => {
+    assert.equal(options.audience, "test-client");
+    assert.equal(options.idToken, "verified-by-test-provider");
+    return { getPayload: () => ({ sub: subject, nonce }) };
+  });
+  const vars = { GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret", SIGN_IN_ORIGIN: "https://diary.test" };
   const previous = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]));
   Object.assign(process.env, vars);
   t.after(() => {
@@ -296,6 +289,20 @@ test("email migration and second-browser sign-in preserve the diary and restore 
       else process.env[name] = value;
     }
   });
+
+  const call = (visit: ReturnType<typeof browser>, body: object, status = 200) =>
+    visit(account, "/api/account", "POST", body, status);
+  async function startFlow(visit: ReturnType<typeof browser>, body: object) {
+    const response = await call(visit, body);
+    const url = new URL(response.url);
+    assert.equal(url.origin, "https://accounts.google.com");
+    assert.equal(url.searchParams.get("redirect_uri"), "https://diary.test/account/confirm");
+    assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+    nonce = url.searchParams.get("nonce");
+    assert.ok(nonce);
+    return { operation: "confirm", code: "google-code", state: url.searchParams.get("state") };
+  }
+
   const { workspaceId } = await first(list, personalPath);
   const actions = await approveForTomorrow(first, ["I'll return my borrowed book tomorrow.", "I'll call Mo tomorrow."]);
   await changeDecision(first, actions[1].id, "dismissed");
@@ -303,28 +310,36 @@ test("email migration and second-browser sign-in preserve the diary and restore 
   sessions[0].accountKeyHash = createHash("sha256").update(key).digest("hex");
   const other = await second(list, personalPath);
   await second(save, "/api/thoughts", "POST", "My separate guest note");
-  await first(account, "/api/account", "POST", { operation: "migrate", email, key });
-  await second(account, "/api/account", "POST", { operation: "confirm", token: links[0] }, 400);
-  await first(account, "/api/account", "POST", { operation: "confirm", token: links[0] });
-  await first(account, "/api/account", "POST", { operation: "confirm", token: links[0] }, 400);
+
+  const migration = await startFlow(first, { operation: "migrate", key });
+  await call(second, migration, 400);
+  await call(first, migration);
+  await call(first, migration, 400);
   assert.equal(sessions[0].accountKeyHash, undefined);
-  assert.equal(sessions[0].email, email);
-  await second(account, "/api/account", "POST", { operation: "signIn", email });
-  await second(account, "/api/account", "POST", { operation: "confirm", token: links[1] });
+  assert.equal(sessions[0].googleSubject, subject);
+  await call(first, { operation: "migrate", key }, 401);
+
+  const signIn = await startFlow(second, { operation: "signIn" });
+  await call(second, signIn);
   assert.deepEqual(await second(list, personalPath), { ...original, signedIn: true });
-  await second(account, "/api/account", "POST", { operation: "signOut" });
+  await call(second, { operation: "signOut" });
   const restored = await second(list, personalPath);
   assert.equal(restored.workspaceId, other.workspaceId);
   assert.equal(restored.thoughts[0].text, "My separate guest note");
   assert.equal((await first(list, personalPath)).signedIn, true);
-  await first(account, "/api/account", "POST", { operation: "signOut" });
+  await call(first, { operation: "signOut" });
   assert.notEqual((await first(list, personalPath)).workspaceId, workspaceId);
-  await second(account, "/api/account", "POST", { operation: "link", email, workspaceId: other.workspaceId });
-  await second(account, "/api/account", "POST", { operation: "confirm", token: links[2] }, 409);
+
+  const duplicate = await startFlow(second, { operation: "link", workspaceId: other.workspaceId });
+  await call(second, duplicate, 409);
   assert.equal((await second(list, personalPath)).workspaceId, other.workspaceId);
-  await second(account, "/api/account", "POST", { operation: "signIn", email });
-  mock.timers.setTime(Date.now() + 16 * 60 * 1000);
-  await second(account, "/api/account", "POST", { operation: "confirm", token: links[3] }, 400);
+
+  const wrongNonce = await startFlow(second, { operation: "signIn" });
+  nonce = "different";
+  await call(second, wrongNonce, 400);
+  const expired = await startFlow(second, { operation: "signIn" });
+  mock.timers.setTime(Date.now() + 11 * 60 * 1000);
+  await call(second, expired, 400);
 });
 const morningPath = "/api/morning";
 

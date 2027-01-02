@@ -17,14 +17,15 @@ export interface WorkspaceSession {
   personal: string;
   demo: string;
   accountKeyHash?: string;
-  email?: string;
+  googleSubject?: string;
 }
 
-export interface EmailLink {
+export interface GoogleSignIn {
   _id: string;
   browserHash: string;
-  email: string;
-  personal: string;
+  personal?: string;
+  verifier: string;
+  nonce: string;
   purpose: "signIn" | "link" | "migrate";
   expiresAt: Date;
 }
@@ -40,20 +41,18 @@ async function connect() {
     const digests = db.collection<StoredDigest>("digests");
     const sessions = db.collection<WorkspaceSession>("workspace_sessions");
     const accountSessions = db.collection<WorkspaceSession & { expiresAt: Date }>("account_sessions");
-    const emailLinks = db.collection<EmailLink>("email_links");
-    const emailLimits = db.collection<{ _id: string; count: number; expiresAt: Date }>("email_link_limits");
+    const googleSignIns = db.collection<GoogleSignIn>("google_sign_ins");
     await Promise.all([
       thoughts.createIndex({ workspaceId: 1, id: 1 }, { unique: true }),
       thoughts.createIndex({ workspaceId: 1, day: 1, capturedAt: 1, id: 1 }),
       digests.createIndex({ workspaceId: 1, day: 1 }, { unique: true }),
       sessions.createIndex({ accountKeyHash: 1 }, { unique: true, sparse: true }),
-      sessions.createIndex({ email: 1 }, { unique: true, sparse: true }),
+      sessions.createIndex({ googleSubject: 1 }, { unique: true, sparse: true }),
       sessions.createIndex({ personal: 1 }),
       accountSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-      emailLinks.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-      emailLimits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      googleSignIns.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     ]);
-    return { thoughts, digests, sessions, accountSessions, emailLinks, emailLimits, client };
+    return { thoughts, digests, sessions, accountSessions, googleSignIns, client };
   } catch (error) {
     await client.close();
     throw error;

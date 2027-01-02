@@ -15,7 +15,7 @@ import { diaryKey, pendingNotes, queueNote, syncNotes } from "../../public/offli
 
 interface DiaryDay {
   signedIn?: boolean;
-  needsEmail?: boolean;
+  needsGoogle?: boolean;
   workspaceId: string;
   day: string;
   thoughts: Thought[];
@@ -316,7 +316,7 @@ export function Diary() {
               {demo ? (
                 <button type="button" className="control w-full" disabled={busy} onClick={returnToDiary}>Return to my diary</button>
               ) : personal && <>
-                <DiaryAccount workspaceId={personal.workspaceId} signedIn={!!personal.signedIn} needsEmail={!!personal.needsEmail}
+                <DiaryAccount workspaceId={personal.workspaceId} signedIn={!!personal.signedIn} needsGoogle={!!personal.needsGoogle}
                   reflected={!!personal.digest} busy={busy || !!draft.trim()} />
                 <button type="button" className="control w-full" disabled={busy} onClick={loadSample}>Try an example</button>
               </>}

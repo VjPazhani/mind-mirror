@@ -1,5 +1,5 @@
 import { diaryJson, diaryRoute } from "../../../server/diary-http.ts";
-import { consumeEmailLink, normalizeEmail, requestEmailLink, setEmailBrowser } from "../../../server/account-email.ts";
+import { finishGoogleSignIn, setGoogleBrowser, startGoogleSignIn } from "../../../server/account-google.ts";
 import { closeAccount, setAccountCookie } from "../../../server/workspace.ts";
 
 export const POST = diaryRoute(async request => {
@@ -14,7 +14,7 @@ export const POST = diaryRoute(async request => {
     return response;
   }
   if (body?.operation === "confirm") {
-    const result = await consumeEmailLink(request, body.token);
+    const result = await finishGoogleSignIn(request, body.state, body.code);
     if ("error" in result) return diaryJson({ error: result.error }, result.status);
     const response = diaryJson({ ok: true });
     setAccountCookie(response, result.session);
@@ -22,13 +22,12 @@ export const POST = diaryRoute(async request => {
   }
 
   const purpose = body?.operation;
-  const email = normalizeEmail(body?.email);
-  if (!email || (purpose !== "link" && purpose !== "signIn" && purpose !== "migrate")) {
-    return diaryJson({ error: "Enter a valid email address." }, 400);
+  if (purpose !== "link" && purpose !== "signIn" && purpose !== "migrate") {
+    return diaryJson({ error: "Choose a sign-in option." }, 400);
   }
-  const result = await requestEmailLink(request, purpose, email, purpose === "migrate" ? body.key : body.workspaceId);
+  const result = await startGoogleSignIn(request, purpose, purpose === "migrate" ? body.key : body.workspaceId);
   if ("error" in result) return diaryJson({ error: result.error }, result.status);
-  const response = diaryJson({ ok: true });
-  setEmailBrowser(response, result.browser);
+  const response = diaryJson({ url: result.url });
+  setGoogleBrowser(response, result.browser);
   return response;
 });

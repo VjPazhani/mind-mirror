@@ -1,7 +1,7 @@
 import { diaryDay, nextDiaryDay } from "../../../domain/dates.ts";
 import { captureThought, listDiary } from "../../../server/diary.ts";
 import { diaryJson, diaryRoute } from "../../../server/diary-http.ts";
-import { createSession, hasLinkedEmail, readSession, setSessionCookie, workspaceMode } from "../../../server/workspace.ts";
+import { createSession, hasLinkedGoogle, readSession, setSessionCookie, workspaceMode } from "../../../server/workspace.ts";
 
 export const GET = diaryRoute(async (request) => {
   const params = request.nextUrl.searchParams;
@@ -19,7 +19,7 @@ export const GET = diaryRoute(async (request) => {
   const signedIn = existing?.signedIn ?? false;
   const response = diaryJson({
     ...await listDiary(session[mode], day), signedIn,
-    needsEmail: signedIn && !await hasLinkedEmail(session.personal),
+    needsGoogle: signedIn && !await hasLinkedGoogle(session.personal),
   });
   if (token) setSessionCookie(response, token);
   return response;

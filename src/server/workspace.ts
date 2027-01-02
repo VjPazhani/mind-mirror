@@ -28,7 +28,7 @@ export async function readSession(request: NextRequest) {
   const { sessions } = await collections();
   const guest = await sessions.findOne({ _id: tokenHash(token) });
   // Claiming the diary revokes the original guest cookie as an access credential.
-  return guest && !guest.accountKeyHash && !guest.email ? { ...guest, signedIn: false } : null;
+  return guest && !guest.accountKeyHash && !guest.googleSubject ? { ...guest, signedIn: false } : null;
 }
 
 export async function issueAccountSession(personal: string) {
@@ -39,9 +39,9 @@ export async function issueAccountSession(personal: string) {
   return token;
 }
 
-export async function hasLinkedEmail(personal: string) {
+export async function hasLinkedGoogle(personal: string) {
   const { sessions } = await collections();
-  return !!await sessions.findOne({ personal, email: { $exists: true } }, { projection: { _id: 1 } });
+  return !!await sessions.findOne({ personal, googleSubject: { $exists: true } }, { projection: { _id: 1 } });
 }
 
 export async function closeAccount(request: NextRequest) {

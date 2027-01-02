@@ -55,8 +55,8 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 ## Current limits
 
-- Guests can write, try the sample day and reflect without an account. After a personal reflection, open the diary menu and choose **Keep this diary across devices**. Enter your email, then open the link in the browser where you requested it. On another device, choose **Sign in** and request a new link there. Links expire after 15 minutes and work once. Signing out restores that device’s separate guest diary or starts a fresh guest diary.
-- If you already have a private diary key, choose **Sign in → I have an old diary key** and verify your email. If you’re still signed in to a key-based diary, choose **Add email sign-in**. Migration keeps the same diary, reflections and decisions, then retires the old key.
+- Guests can write, try the sample day and reflect without an account. After a personal reflection, open the diary menu and choose **Keep this diary across devices** to link your Google account. On another device, choose **Continue with Google** and use the same account. Signing out restores that device’s separate guest diary or starts a fresh guest diary.
+- If you already have a private diary key, choose **I have an old diary key**, enter it and select **Link diary with Google**. If you’re still signed in to a key-based diary, choose **Link this diary to Google**. Migration keeps the same diary, reflections and decisions, then retires the old key.
 - Diary days use Asia/Kolkata time. English phrase rules can miss indirect commitments. Approving a suggestion saves your decision without scheduling a reminder.
 - Open your personal diary online once to enable offline capture. After an offline refresh, the writing box, selected theme, and scenery stay available. **Save thought** shows **Saved on this device**, then **Synced** when the open diary reconnects. Clearing site data removes pending notes. Open the full diary online for earlier entries and reflections.
 
@@ -81,7 +81,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000).
 
-For email sign-in, set `RESEND_API_KEY`, `SIGN_IN_FROM` (a sender on your verified domain), and `SIGN_IN_ORIGIN` (the exact app origin, such as `http://localhost:3000`). Set the same server variables on Vercel with the production origin for the public deployment. Keep the API key private. [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email)
+For Google sign-in, create a Web application OAuth client and set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `SIGN_IN_ORIGIN` as server variables. Register `http://localhost:3000/account/confirm` for local use and `https://mind-mirror-lovat.vercel.app/account/confirm` for production. Set the Vercel production origin to `https://mind-mirror-lovat.vercel.app`. Google’s consent configuration controls who can sign in while the client is in testing. Guest diaries work without these variables. [Google OAuth setup](https://developers.google.com/identity/openid-connect/openid-connect)
 
 ## CI and deployment
 
