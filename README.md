@@ -55,7 +55,8 @@ Turn off **Animations** to pause the scenery and example text. The app also resp
 
 ## Current limits
 
-- Guests can write, try the sample day and reflect without an account. After a personal reflection, choose **Keep this diary across devices** and store the generated private key in a password manager. On another device, choose **Sign in** and enter the key. The account opens the original diary, including saved reflections and decisions. Signing out restores that device's separate guest diary, or starts a fresh guest diary on the original device. A guest who clears the cookie loses access. Anyone with the sign-in key can open the linked diary, and there is no email recovery.
+- Guests can write, try the sample day and reflect without an account. After a personal reflection, open the diary menu and choose **Keep this diary across devices**. Enter your email, then open the link in the browser where you requested it. On another device, choose **Sign in** and request a new link there. Links expire after 15 minutes and work once. Signing out restores that device’s separate guest diary or starts a fresh guest diary.
+- If you already have a private diary key, choose **Sign in → I have an old diary key** and verify your email. If you’re still signed in to a key-based diary, choose **Add email sign-in**. Migration keeps the same diary, reflections and decisions, then retires the old key.
 - Diary days use Asia/Kolkata time. English phrase rules can miss indirect commitments. Approving a suggestion saves your decision without scheduling a reminder.
 - Open your personal diary online once to enable offline capture. After an offline refresh, the writing box, selected theme, and scenery stay available. **Save thought** shows **Saved on this device**, then **Synced** when the open diary reconnects. Clearing site data removes pending notes. Open the full diary online for earlier entries and reflections.
 
@@ -79,6 +80,8 @@ npm run dev
 `check:db` pings MongoDB and checks read access without displaying diary entries or changing data. An existing shell variable overrides the corresponding value in `.env.local`. To verify writes, save a sample thought in your personal diary and reload.
 
 Open [localhost:3000](http://localhost:3000).
+
+For email sign-in, set `RESEND_API_KEY`, `SIGN_IN_FROM` (a sender on your verified domain), and `SIGN_IN_ORIGIN` (the exact app origin, such as `http://localhost:3000`). Set the same server variables on Vercel with the production origin for the public deployment. Keep the API key private. [Resend Send Email API](https://resend.com/docs/api-reference/emails/send-email)
 
 ## CI and deployment
 
